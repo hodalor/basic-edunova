@@ -579,8 +579,20 @@ export const eduovaApi = {
       (await axiosInstance.post('/timetable/publish', payload)).data.data,
   },
   discipline: {
-    incidents: async (params?: { student_id?: string }) =>
-      (await axiosInstance.get('/v1/discipline/incidents', { params })).data.data,
+    incidents: async (params?: { student_id?: string }): Promise<
+      Array<{
+        id: string;
+        student_id: string;
+        student_name: string;
+        category: string;
+        title: string;
+        description?: string;
+        action_taken?: string;
+        status: string;
+        severity: string;
+        created_at?: string;
+      }>
+    > => (await axiosInstance.get('/v1/discipline/incidents', { params })).data.data,
     createIncident: async (payload: Record<string, unknown>) =>
       (await axiosInstance.post('/v1/discipline/incidents', payload)).data.data,
     updateIncident: async (id: string, payload: Record<string, unknown>) =>

@@ -58,7 +58,10 @@ const DisciplinePage = () => {
     enabled: Boolean(institutionId),
   });
 
-  const incidents = useMemo(() => incidentsQuery.data || [], [incidentsQuery.data]);
+  const incidents = useMemo<DisciplineIncident[]>(
+    () => incidentsQuery.data || [],
+    [incidentsQuery.data]
+  );
   const students = useMemo<StudentOption[]>(() => {
     const rows = Array.isArray(studentsQuery.data) ? (studentsQuery.data as Array<Record<string, unknown>>) : [];
     return rows.map((item) => {
@@ -118,12 +121,12 @@ const DisciplinePage = () => {
       <div className="grid gap-4 md:grid-cols-3">
         <Card title="Open cases">
           <p className="text-3xl font-semibold text-brand-navy">
-            {incidents.filter((item) => item.status !== 'resolved').length}
+            {incidents.filter((item: DisciplineIncident) => item.status !== 'resolved').length}
           </p>
         </Card>
         <Card title="Resolved">
           <p className="text-3xl font-semibold text-brand-navy">
-            {incidents.filter((item) => item.status === 'resolved').length}
+            {incidents.filter((item: DisciplineIncident) => item.status === 'resolved').length}
           </p>
         </Card>
         <Card title="Total logged">
