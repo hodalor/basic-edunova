@@ -566,15 +566,49 @@ export const eduovaApi = {
       (await axiosInstance.post('/attendance/sessions', payload)).data.data,
   },
   timetable: {
-    grid: async (params?: { group_id?: string; teacher_id?: string }) =>
-      (await axiosInstance.get('/timetable', { params })).data.data,
-    assignments: async () => (await axiosInstance.get('/timetable/assignments')).data.data,
+    grid: async (params?: {
+      group_id?: string;
+      teacher_id?: string;
+    }): Promise<
+      Array<{
+        id?: string;
+        day: string;
+        period: string;
+        subject: string;
+        teacher: string;
+        room: string;
+        group_id?: string;
+        teacher_id?: string;
+      }>
+    > => (await axiosInstance.get('/timetable', { params })).data.data,
+    assignments: async (): Promise<
+      Array<{
+        id: string;
+        teacher_id: string;
+        teacher_name: string;
+        group_id: string;
+        group_name: string;
+        subject_id: string;
+        subject_name: string;
+      }>
+    > => (await axiosInstance.get('/timetable/assignments')).data.data,
     saveAssignment: async (payload: Record<string, unknown>) =>
       (await axiosInstance.post('/timetable/assignments', payload)).data.data,
     deleteAssignment: async (id: string) =>
       (await axiosInstance.delete(`/timetable/assignments/${id}`)).data.data,
-    generate: async (payload: Record<string, unknown>) =>
-      (await axiosInstance.post('/timetable/generate', payload)).data.data,
+    generate: async (
+      payload: Record<string, unknown>
+    ): Promise<{
+      slots?: Array<{
+        day: string;
+        period: string;
+        subject: string;
+        teacher: string;
+        room: string;
+        subject_id?: string;
+        teacher_id?: string;
+      }>;
+    }> => (await axiosInstance.post('/timetable/generate', payload)).data.data,
     publish: async (payload: Record<string, unknown>) =>
       (await axiosInstance.post('/timetable/publish', payload)).data.data,
   },

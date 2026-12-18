@@ -100,13 +100,17 @@ const TimetableGeneratorPage = () => {
 
   const [subjects, setSubjects] = useState<SubjectConfig[]>([]);
   const groups = ((data?.groups || []) as AcademicGroup[]).filter(
-    (group) => !allowedLevels.length || allowedLevels.includes(group.level_code as EducationLevelCode)
+    (group: AcademicGroup) =>
+      !allowedLevels.length || allowedLevels.includes(group.level_code as EducationLevelCode)
   );
   const selectedGroup = groups.find((group: AcademicGroup) => group.id === groupId) || null;
-  const teachers = teachersQuery.data || [];
-  const assignments = assignmentsQuery.data || [];
+  const teachers: TeacherUser[] = teachersQuery.data || [];
+  const assignments: AssignmentRow[] = assignmentsQuery.data || [];
   const offerings = useMemo(
-    () => ((data?.offerings || []) as AcademicOffering[]).filter((item) => !groupId || item.group_id === groupId),
+    () =>
+      ((data?.offerings || []) as AcademicOffering[]).filter(
+        (item: AcademicOffering) => !groupId || item.group_id === groupId
+      ),
     [data?.offerings, groupId]
   );
 
@@ -124,7 +128,8 @@ const TimetableGeneratorPage = () => {
       .filter((item: AcademicOffering) => !groupId || item.group_id === groupId)
       .map((item: AcademicOffering) => {
         const assignment = assignments.find(
-          (row) => String(row.subject_id) === String(item.id) && String(row.group_id) === String(item.group_id)
+          (row: AssignmentRow) =>
+            String(row.subject_id) === String(item.id) && String(row.group_id) === String(item.group_id)
         );
         return {
           id: item.id,
@@ -140,10 +145,10 @@ const TimetableGeneratorPage = () => {
 
   const saveAssignment = useMutation({
     mutationFn: () => {
-      const teacher = teachers.find((item) => item.id === assignForm.teacher_id);
-      const group = groups.find((item) => item.id === assignForm.group_id);
+      const teacher = teachers.find((item: TeacherUser) => item.id === assignForm.teacher_id);
+      const group = groups.find((item: AcademicGroup) => item.id === assignForm.group_id);
       const subject = ((data?.offerings || []) as AcademicOffering[]).find(
-        (item) => item.id === assignForm.subject_id
+        (item: AcademicOffering) => item.id === assignForm.subject_id
       );
       return eduovaApi.timetable.saveAssignment({
         teacher_id: assignForm.teacher_id,
@@ -166,7 +171,7 @@ const TimetableGeneratorPage = () => {
     mutationFn: () =>
       eduovaApi.timetable.generate({
         group_id: groupId,
-        subjects: subjects.map((item) => ({
+        subjects: subjects.map((item: SubjectConfig) => ({
           id: item.id,
           subject: item.subject,
           teacher: item.teacher,
@@ -216,7 +221,7 @@ const TimetableGeneratorPage = () => {
             onChange={(event) => setAssignForm((current) => ({ ...current, teacher_id: event.target.value }))}
           >
             <option value="">Select teacher</option>
-            {teachers.map((teacher) => (
+            {teachers.map((teacher: TeacherUser) => (
               <option key={teacher.id} value={teacher.id}>
                 {teacherLabel(teacher)}
               </option>
@@ -228,7 +233,7 @@ const TimetableGeneratorPage = () => {
             onChange={(event) => setAssignForm((current) => ({ ...current, group_id: event.target.value, subject_id: '' }))}
           >
             <option value="">Select class</option>
-            {groups.map((group) => (
+            {groups.map((group: AcademicGroup) => (
               <option key={group.id} value={group.id}>
                 {group.name}
               </option>
@@ -241,8 +246,11 @@ const TimetableGeneratorPage = () => {
           >
             <option value="">Select subject</option>
             {((data?.offerings || []) as AcademicOffering[])
-              .filter((item) => !assignForm.group_id || item.group_id === assignForm.group_id)
-              .map((item) => (
+              .filter(
+                (item: AcademicOffering) =>
+                  !assignForm.group_id || item.group_id === assignForm.group_id
+              )
+              .map((item: AcademicOffering) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
                 </option>
@@ -271,7 +279,7 @@ const TimetableGeneratorPage = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {assignments.map((item) => (
+                {assignments.map((item: AssignmentRow) => (
                   <tr key={item.id}>
                     <td className="px-4 py-3">{item.teacher_name}</td>
                     <td className="px-4 py-3">{item.group_name}</td>
@@ -322,7 +330,7 @@ const TimetableGeneratorPage = () => {
       {step === 2 ? (
         <Card title="Step 2: Subject load" description="Adjust weekly periods and rooms before generating.">
           <div className="space-y-3">
-            {subjects.map((item) => (
+            {subjects.map((item: SubjectConfig) => (
               <div key={item.id} className="grid gap-3 rounded-2xl border border-slate-200 p-4 md:grid-cols-4">
                 <div>
                   <p className="font-semibold text-brand-navy">{item.subject}</p>
@@ -335,7 +343,7 @@ const TimetableGeneratorPage = () => {
                   value={String(item.periods)}
                   onChange={(event) =>
                     setSubjects((current) =>
-                      current.map((row) =>
+                      current.map((row: SubjectConfig) =>
                         row.id === item.id ? { ...row, periods: Number(event.target.value || 1) } : row
                       )
                     )
@@ -346,7 +354,9 @@ const TimetableGeneratorPage = () => {
                   value={item.room}
                   onChange={(event) =>
                     setSubjects((current) =>
-                      current.map((row) => (row.id === item.id ? { ...row, room: event.target.value } : row))
+                      current.map((row: SubjectConfig) =>
+                        row.id === item.id ? { ...row, room: event.target.value } : row
+                      )
                     )
                   }
                 />

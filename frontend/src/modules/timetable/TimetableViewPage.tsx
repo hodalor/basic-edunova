@@ -82,10 +82,11 @@ const TimetableViewPage = () => {
   });
 
   const groups = ((structure?.groups || []) as AcademicGroup[]).filter(
-    (group) => !allowedLevels.length || allowedLevels.includes(group.level_code as EducationLevelCode)
+    (group: AcademicGroup) =>
+      !allowedLevels.length || allowedLevels.includes(group.level_code as EducationLevelCode)
   );
   const selectedGroup = groups.find((group: AcademicGroup) => group.id === groupId) || null;
-  const teachers = teachersQuery.data || [];
+  const teachers: TeacherUser[] = teachersQuery.data || [];
   const entries = useMemo(() => (data || []) as TimetableEntry[], [data]);
 
   useEffect(() => {
@@ -138,7 +139,7 @@ const TimetableViewPage = () => {
           ) : (
             <Select label="Teacher" value={teacherId} onChange={(event) => setTeacherId(event.target.value)}>
               <option value="">Select teacher</option>
-              {teachers.map((teacher) => (
+              {teachers.map((teacher: TeacherUser) => (
                 <option key={teacher.id} value={teacher.id}>
                   {`${teacher.first_name || ''} ${teacher.last_name || ''}`.trim() || teacher.email}
                 </option>

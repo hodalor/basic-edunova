@@ -128,9 +128,18 @@ const TransportPage = () => {
     onError: () => toast.error('Unable to save driver.'),
   });
 
-  const vehicles = useMemo(() => overview?.vehicles || [], [overview?.vehicles]);
-  const routes = useMemo(() => overview?.routes || [], [overview?.routes]);
-  const drivers = useMemo(() => overview?.drivers || [], [overview?.drivers]);
+  const vehicles = useMemo<TransportOverview['vehicles']>(
+    () => overview?.vehicles || [],
+    [overview?.vehicles]
+  );
+  const routes = useMemo<TransportOverview['routes']>(
+    () => overview?.routes || [],
+    [overview?.routes]
+  );
+  const drivers = useMemo<TransportOverview['drivers']>(
+    () => overview?.drivers || [],
+    [overview?.drivers]
+  );
 
   if (overviewQuery.isLoading) {
     return <PageLoader />;
@@ -183,7 +192,7 @@ const TransportPage = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {vehicles.map((item) => (
+                {vehicles.map((item: TransportOverview['vehicles'][number]) => (
                   <tr key={item.id}>
                     <td className="px-4 py-3 font-semibold text-brand-navy">{item.name}</td>
                     <td className="px-4 py-3">{item.plate_number || '—'}</td>
@@ -218,7 +227,7 @@ const TransportPage = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {routes.map((item) => (
+                {routes.map((item: TransportOverview['routes'][number]) => (
                   <tr key={item.id}>
                     <td className="px-4 py-3 font-semibold text-brand-navy">{item.name}</td>
                     <td className="px-4 py-3 capitalize">{item.shift}</td>
@@ -251,7 +260,7 @@ const TransportPage = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {drivers.map((item) => (
+                {drivers.map((item: TransportOverview['drivers'][number]) => (
                   <tr key={item.id}>
                     <td className="px-4 py-3 font-semibold text-brand-navy">{item.name}</td>
                     <td className="px-4 py-3">{item.phone || '—'}</td>
