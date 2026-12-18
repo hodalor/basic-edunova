@@ -21,6 +21,7 @@ router.use(
 router.get('/structure', controller.listAcademicStructure);
 router.get('/intakes', controller.listIntakes);
 router.post('/intakes', controller.createIntake);
+router.post('/calendars', controller.saveCalendar);
 router.post('/groups', controller.createAcademicGroup);
 router.put('/groups/:id', controller.updateAcademicGroup);
 router.delete('/groups/:id', controller.deleteAcademicGroup);

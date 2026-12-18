@@ -486,6 +486,8 @@ export const eduovaApi = {
     resultSheets: async () => (await axiosInstance.get('/v1/academics/result-sheets')).data.data,
     createIntake: async (payload: Record<string, unknown>) =>
       (await axiosInstance.post('/v1/academics/intakes', payload)).data.data,
+    saveCalendar: async (payload: Record<string, unknown>) =>
+      (await axiosInstance.post('/v1/academics/calendars', payload)).data.data,
     createGroup: async (payload: Record<string, unknown>) =>
       (await axiosInstance.post('/v1/academics/groups', payload)).data.data,
     updateGroup: async (id: string, payload: Record<string, unknown>) =>

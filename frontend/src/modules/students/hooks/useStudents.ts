@@ -24,19 +24,30 @@ export interface StudentListItem {
   guardian: string;
 }
 
+const asStudentRows = (payload: unknown): StudentListItem[] => {
+  if (Array.isArray(payload)) {
+    return payload as StudentListItem[];
+  }
+  if (payload && typeof payload === 'object') {
+    const nested = (payload as { students?: unknown; data?: unknown }).students
+      ?? (payload as { data?: unknown }).data;
+    if (Array.isArray(nested)) {
+      return nested as StudentListItem[];
+    }
+  }
+  return [];
+};
+
 export const useStudents = (filters: StudentsFilters) => {
+  const institutionId =
+    useAuthStore((state) => state.tenantContext?.id || state.institution?.id || null);
   const query = useQuery<StudentListItem[]>({
-    queryKey: [
-      'students',
-      useAuthStore.getState().tenantContext?.id || useAuthStore.getState().institution?.id || null,
-    ],
-    queryFn: async () => {
-      return (await eduovaApi.students.list()) as StudentListItem[];
-    },
+    queryKey: ['students', institutionId],
+    queryFn: async () => asStudentRows(await eduovaApi.students.list()),
   });
 
   const data = useMemo(() => {
-    const rows: StudentListItem[] = query.data || [];
+    const rows: StudentListItem[] = asStudentRows(query.data);
     return rows.filter((row: StudentListItem) => {
       const matchesLevel = !filters.level || filters.level === 'all' || row.level === filters.level;
       const matchesClass =
@@ -50,8 +61,8 @@ export const useStudents = (filters: StudentsFilters) => {
       const searchQuery = filters.search?.trim().toLowerCase();
       const matchesSearch =
         !searchQuery ||
-        row.name.toLowerCase().includes(searchQuery) ||
-        row.student_number.toLowerCase().includes(searchQuery) ||
+        String(row.name || '').toLowerCase().includes(searchQuery) ||
+        String(row.student_number || '').toLowerCase().includes(searchQuery) ||
         String(row.className || '')
           .toLowerCase()
           .includes(searchQuery) ||
@@ -65,7 +76,7 @@ export const useStudents = (filters: StudentsFilters) => {
 
   return {
     ...query,
-    allRows: (query.data || []) as StudentListItem[],
+    allRows: asStudentRows(query.data),
     data,
   };
 };

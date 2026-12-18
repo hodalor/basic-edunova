@@ -1,5 +1,6 @@
 const { store } = require('../store/runtime-store');
 const { readSchoolSettings, writeSchoolSettings } = require('./mongo-directory');
+const academicCalendar = require('./academic-calendar');
 
 const LEVEL_RANK = { DC: 1, PR: 2, JH: 3, SH: 4 };
 
@@ -29,13 +30,18 @@ const groupsFor = (institutionId) =>
       return String(a.name || '').localeCompare(String(b.name || ''));
     });
 
-const termsFor = (institutionId, groupId) =>
-  (store.academics.structure.periods || [])
-    .filter(
-      (item) => item.institution_id === institutionId && String(item.group_id) === String(groupId)
-    )
+const termsFor = (institutionId) => {
+  academicCalendar.collapseTerms(institutionId);
+  const calendar = academicCalendar.currentCalendar(institutionId);
+  const shared = academicCalendar.sharedTerms(institutionId);
+  if (shared.length) {
+    return shared.map((term) => academicCalendar.decorate(term, calendar));
+  }
+  return (store.academics.structure.periods || [])
+    .filter((item) => item.institution_id === institutionId)
     .slice()
     .sort((a, b) => Number(a.sequence || 0) - Number(b.sequence || 0));
+};
 
 const subjectsFor = (institutionId, groupId, periodId) =>
   (store.academics.structure.offerings || []).filter(

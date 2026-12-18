@@ -104,7 +104,7 @@ const StudentsListPage = () => {
     [allStudentRows]
   );
   const canManageDeletion = user?.role === 'institution_admin';
-  const permissions = useAuthStore((state) => state.permissions);
+  const permissions = useAuthStore((state) => state.permissions) || [];
   const canRecordFees =
     user?.role === 'institution_admin' || permissions.includes('finance_record_fees');
   const [recordStudent, setRecordStudent] = useState<StudentListItem | null>(null);
@@ -248,13 +248,13 @@ const StudentsListPage = () => {
               header: 'Student',
               cell: ({ row }) => (
                 <div className="flex items-center gap-3">
-                  <Avatar name={row.original.name} src={row.original.photo} />
+                  <Avatar name={row.original.name || 'Student'} src={row.original.photo} />
                   <div>
                     <Link
                       to={`/students/${row.original.id}`}
                       className="font-semibold text-brand-navy hover:underline"
                     >
-                      {row.original.name}
+                      {row.original.name || 'Student'}
                     </Link>
                     <p className="text-xs text-slate-500">
                       {isPureTertiaryWorkspace

@@ -6,6 +6,7 @@ const { logAudit } = require('../../shared/services/audit-log.service');
 const { getLevelConfig, requireLevelConfig } = require('../../shared/services/level-config.service');
 const { store } = require('../../shared/store/runtime-store');
 const schoolRecords = require('../../shared/services/school-records');
+const academicCalendar = require('../../shared/services/academic-calendar');
 
 const databaseReady = () =>
   Boolean(
@@ -644,10 +645,25 @@ const listStudentsFromDatabase = async ({ institutionId, parentId }) => {
 };
 
 const listStudentsFromRuntime = async ({ institutionId, parentId }) =>
-  store.students.profiles.filter(
-    (student) =>
-      student.institution_id === institutionId && (!parentId || student.parent_id === parentId)
-  );
+  store.students.profiles
+    .filter(
+      (student) =>
+        student.institution_id === institutionId && (!parentId || student.parent_id === parentId)
+    )
+    .map((student) => ({
+      id: student.id,
+      name:
+        student.name ||
+        student.full_name ||
+        `${student.first_name || ''} ${student.last_name || ''}`.trim() ||
+        'Student',
+      student_number: student.student_number || '',
+      photo: student.photo_url || student.photo || null,
+      className: student.className || student.class_name || 'Unassigned',
+      level: student.level || student.level_code || '',
+      status: student.status || 'active',
+      guardian: student.guardian || student.guardian_name || 'No guardian linked',
+    }));
 
 const listStudents = async (context) => {
   if (databaseReady()) {
@@ -1504,16 +1520,12 @@ const createStudentInRuntime = async ({ institutionId, payload }) => {
   if (!group) {
     throw Object.assign(new Error('Assign a class before saving the student.'), { statusCode: 400 });
   }
-  const periods = (store.academics.structure.periods || [])
-    .filter((item) => item.institution_id === institutionId && String(item.group_id) === String(group.id))
-    .sort((a, b) => Number(a.sequence || 0) - Number(b.sequence || 0));
-  const period =
-    periods.find((item) => item.status === 'active') ||
-    periods.find((item) => item.registration_open) ||
-    periods[0] ||
-    null;
+  const intake = (store.academics.structure.intakes || []).find(
+    (item) => item.institution_id === institutionId && String(item.id) === String(payload.admission_intake_id || '')
+  );
+  const period = academicCalendar.activeTerm(institutionId, intake?.year);
   if (!period) {
-    throw Object.assign(new Error('Add at least one term to this class before enrolling a student.'), {
+    throw Object.assign(new Error('Add Term 1, Term 2, and Term 3 before enrolling a student.'), {
       statusCode: 400,
     });
   }

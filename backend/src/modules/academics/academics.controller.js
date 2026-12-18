@@ -22,6 +22,13 @@ module.exports = {
     });
     res.status(201).json({ success: true, data });
   },
+  saveCalendar: async (req, res) => {
+    const data = await academicsService.saveCalendar({
+      institutionId: req.institutionId,
+      payload: req.body,
+    });
+    res.status(201).json({ success: true, data });
+  },
   createAcademicGroup: async (req, res) => {
     const data = await academicsService.createAcademicGroup({
       institutionId: req.institutionId,

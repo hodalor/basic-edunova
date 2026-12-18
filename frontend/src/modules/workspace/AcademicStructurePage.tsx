@@ -30,7 +30,7 @@ interface AcademicGroup {
 
 interface AcademicPeriod {
   id: string;
-  group_id: string;
+  group_id: string | null;
   name: string;
   sequence: number;
   calendar_type: string;
@@ -86,6 +86,26 @@ interface AdmissionIntake {
   month: string;
   shift: string;
   class_id?: string | null;
+  calendar_id?: string | null;
+}
+
+interface CalendarTermSlot {
+  term_id: string;
+  start_date?: string | null;
+  end_date?: string | null;
+  base_fee_amount?: number;
+  status?: string;
+  registration_open?: boolean;
+}
+
+interface AcademicCalendar {
+  id: string;
+  name: string;
+  year: number;
+  start_date?: string | null;
+  end_date?: string | null;
+  status?: string;
+  terms: CalendarTermSlot[];
 }
 
 interface StructureResponse {
@@ -94,7 +114,23 @@ interface StructureResponse {
   offerings: AcademicOffering[];
   progression_rules: string[];
   intakes?: AdmissionIntake[];
+  calendars?: AcademicCalendar[];
 }
+
+const ADMISSION_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 interface GradeScaleRule {
   id: string;
@@ -283,6 +319,12 @@ const AcademicStructurePage = () => {
     shift: 'morning',
     class_id: '',
   });
+  const [calendarForm, setCalendarForm] = useState({
+    year: '2027',
+    start_date: '2027-01-01',
+    end_date: '2027-12-31',
+    terms: {} as Record<string, { start_date: string; end_date: string; base_fee_amount: string }>,
+  });
   const [selectedGradeLevel, setSelectedGradeLevel] = useState<EducationLevelCode>('PR');
   const [gradeScaleForm, setGradeScaleForm] = useState<GradeScaleDefinition>({
     level_code: 'PR',
@@ -369,13 +411,13 @@ const AcademicStructurePage = () => {
   const visibleGroupIds = useMemo(() => new Set(groups.map((group) => group.id)), [groups]);
   const basePeriods = useMemo(
     () =>
-      ((data?.periods || []) as AcademicPeriod[]).filter((period) =>
-        new Set(baseGroups.map((group) => group.id)).has(period.group_id)
+      ((data?.periods || []) as AcademicPeriod[]).filter(
+        (period) => !period.group_id || new Set(baseGroups.map((group) => group.id)).has(period.group_id)
       ),
     [baseGroups, data?.periods]
   );
   const periods = useMemo(
-    () => basePeriods.filter((period) => visibleGroupIds.has(period.group_id)),
+    () => basePeriods.filter((period) => !period.group_id || visibleGroupIds.has(period.group_id)),
     [basePeriods, visibleGroupIds]
   );
   const baseOfferings = useMemo(
@@ -404,7 +446,7 @@ const AcademicStructurePage = () => {
     () =>
       groups.reduce<Record<string, { periods: number; offerings: number }>>((accumulator, group) => {
         accumulator[group.id] = {
-          periods: periods.filter((period) => period.group_id === group.id).length,
+          periods: periods.filter((period) => !period.group_id || period.group_id === group.id).length,
           offerings: offerings.filter((offering) => {
             if (offering.group_id !== group.id) {
               return false;
@@ -432,6 +474,35 @@ const AcademicStructurePage = () => {
     });
   }, [periods]);
   const filteredPeriods = sharedPeriods;
+
+  useEffect(() => {
+    const calendar = (data?.calendars || []).find(
+      (item: AcademicCalendar) => String(item.year) === calendarForm.year
+    );
+    setCalendarForm((current) => ({
+      ...current,
+      start_date: calendar?.start_date || `${current.year}-01-01`,
+      end_date: calendar?.end_date || `${current.year}-12-31`,
+      terms: Object.fromEntries(
+        sharedPeriods.map((period) => {
+          const slot = calendar?.terms?.find(
+            (item: CalendarTermSlot) => item.term_id === period.id
+          );
+          return [
+            period.id,
+            {
+              start_date: slot?.start_date || '',
+              end_date: slot?.end_date || '',
+              base_fee_amount:
+                slot?.base_fee_amount === undefined || slot?.base_fee_amount === null
+                  ? ''
+                  : String(slot.base_fee_amount),
+            },
+          ];
+        })
+      ),
+    }));
+  }, [calendarForm.year, data?.calendars, sharedPeriods]);
   const filteredOfferings = useMemo(
     () =>
       selectedGroupId
@@ -602,7 +673,7 @@ const AcademicStructurePage = () => {
   };
 
   const resetOfferingForm = (groupId = '') => {
-    const sourcePeriods = periods.filter((period) => period.group_id === groupId);
+    const sourcePeriods = sharedPeriods.length ? sharedPeriods : periods.filter((period) => !period.group_id || period.group_id === groupId);
     const sourceGroup = groups.find((group) => group.id === groupId);
     setOfferingForm({
       ...initialOfferingForm,
@@ -666,9 +737,9 @@ const AcademicStructurePage = () => {
     onSuccess: (result) => {
       const createdPeriod = result as AcademicPeriod;
       appendStructureCache('periods', createdPeriod);
-      setSelectedGroupId(createdPeriod.group_id);
+      setSelectedGroupId(createdPeriod.group_id || '');
       setPeriodModalOpen(false);
-      resetPeriodForm(createdPeriod.group_id);
+      resetPeriodForm(createdPeriod.group_id || '');
       toast.success(`${periodLabel} created.`);
     },
     onError: (error: unknown) => {
@@ -682,7 +753,7 @@ const AcademicStructurePage = () => {
     onSuccess: (result) => {
       const updatedPeriod = result as AcademicPeriod;
       replaceStructureCache('periods', updatedPeriod.id, updatedPeriod);
-      setSelectedGroupId(updatedPeriod.group_id);
+      setSelectedGroupId(updatedPeriod.group_id || '');
       setDetailState({ type: 'periods', id: updatedPeriod.id });
       setPeriodModalOpen(false);
       toast.success(`${periodLabel} updated.`);
@@ -747,6 +818,17 @@ const AcademicStructurePage = () => {
     },
   });
 
+  const saveCalendar = useMutation({
+    mutationFn: (payload: Record<string, unknown>) => eduovaApi.academics.saveCalendar(payload),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['academic-structure', activeInstitutionId] });
+      toast.success('Academic calendar saved. Existing terms and subjects stay in place.');
+    },
+    onError: (error: unknown) => {
+      toast.error(resolveApiErrorMessage(error, 'Unable to save the academic calendar.'));
+    },
+  });
+
   const createIntake = useMutation({
     mutationFn: (payload: Record<string, unknown>) => eduovaApi.academics.createIntake(payload),
     onSuccess: async () => {
@@ -769,8 +851,8 @@ const AcademicStructurePage = () => {
     },
   });
 
-  const activeOfferingPeriods = periods
-    .filter((period) => period.group_id === offeringForm.group_id)
+  const activeOfferingPeriods = (sharedPeriods.length ? sharedPeriods : periods)
+    .slice()
     .sort((a, b) => a.sequence - b.sequence);
   const activeOfferingGroupLevelCode =
     groups.find((group) => group.id === offeringForm.group_id)?.level_code || '';
@@ -874,7 +956,7 @@ const AcademicStructurePage = () => {
     setPeriodModalMode('edit');
     setEditingPeriodId(period.id);
     setPeriodForm({
-      group_id: period.group_id,
+      group_id: period.group_id || '',
       name: period.name,
       sequence: String(period.sequence),
       calendar_type: period.calendar_type,
@@ -941,7 +1023,7 @@ const AcademicStructurePage = () => {
 
       <Card
         title="Admission intakes"
-        description="January, May, and September intakes share the class, terms, and subjects. Morning, midday, and prep are separate shifts inside the same intake."
+        description="An intake is a year, any month, and a shift. It uses that year's academic calendar, so the same classes, terms, and subjects stay in place."
       >
         <form
           className="grid gap-3 md:grid-cols-4"
@@ -967,9 +1049,11 @@ const AcademicStructurePage = () => {
             value={intakeForm.month}
             onChange={(event) => setIntakeForm((current) => ({ ...current, month: event.target.value }))}
           >
-            <option value="January">January</option>
-            <option value="May">May</option>
-            <option value="September">September</option>
+            {ADMISSION_MONTHS.map((month) => (
+              <option key={month} value={month}>
+                {month}
+              </option>
+            ))}
           </Select>
           <Select
             label="Shift"
@@ -1005,6 +1089,120 @@ const AcademicStructurePage = () => {
             </span>
           ))}
         </div>
+      </Card>
+
+      <Card
+        title="Academic calendar"
+        description="Calendars carry the start date, end date, and fees. Term 1, Term 2, and Term 3, plus their subjects, are reused every year."
+      >
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            saveCalendar.mutate({
+              year: Number(calendarForm.year),
+              name: calendarForm.year,
+              start_date: calendarForm.start_date,
+              end_date: calendarForm.end_date,
+              terms: sharedPeriods.map((period) => ({
+                term_id: period.id,
+                start_date: calendarForm.terms[period.id]?.start_date || null,
+                end_date: calendarForm.terms[period.id]?.end_date || null,
+                base_fee_amount: Number(calendarForm.terms[period.id]?.base_fee_amount || 0),
+              })),
+            });
+          }}
+        >
+          <div className="grid gap-3 md:grid-cols-3">
+            <Input
+              label="Year"
+              value={calendarForm.year}
+              onChange={(event) => setCalendarForm((current) => ({ ...current, year: event.target.value }))}
+            />
+            <Input
+              label="Calendar starts"
+              type="date"
+              value={calendarForm.start_date}
+              onChange={(event) => setCalendarForm((current) => ({ ...current, start_date: event.target.value }))}
+            />
+            <Input
+              label="Calendar ends"
+              type="date"
+              value={calendarForm.end_date}
+              onChange={(event) => setCalendarForm((current) => ({ ...current, end_date: event.target.value }))}
+            />
+          </div>
+          <div className="space-y-3">
+            {sharedPeriods.map((period) => (
+              <div key={period.id} className="grid gap-3 rounded-2xl border border-slate-200 p-3 md:grid-cols-4 md:items-end">
+                <div>
+                  <p className="text-sm font-semibold text-brand-navy">{period.name}</p>
+                  <p className="text-xs text-slate-500">Used by every class</p>
+                </div>
+                <Input
+                  label="Starts"
+                  type="date"
+                  value={calendarForm.terms[period.id]?.start_date || ''}
+                  onChange={(event) =>
+                    setCalendarForm((current) => ({
+                      ...current,
+                      terms: {
+                        ...current.terms,
+                        [period.id]: {
+                          start_date: event.target.value,
+                          end_date: current.terms[period.id]?.end_date || '',
+                          base_fee_amount: current.terms[period.id]?.base_fee_amount || '',
+                        },
+                      },
+                    }))
+                  }
+                />
+                <Input
+                  label="Ends"
+                  type="date"
+                  value={calendarForm.terms[period.id]?.end_date || ''}
+                  onChange={(event) =>
+                    setCalendarForm((current) => ({
+                      ...current,
+                      terms: {
+                        ...current.terms,
+                        [period.id]: {
+                          start_date: current.terms[period.id]?.start_date || '',
+                          end_date: event.target.value,
+                          base_fee_amount: current.terms[period.id]?.base_fee_amount || '',
+                        },
+                      },
+                    }))
+                  }
+                />
+                <Input
+                  label={`Base fee (${localCurrency})`}
+                  type="number"
+                  min="0"
+                  value={calendarForm.terms[period.id]?.base_fee_amount || ''}
+                  onChange={(event) =>
+                    setCalendarForm((current) => ({
+                      ...current,
+                      terms: {
+                        ...current.terms,
+                        [period.id]: {
+                          start_date: current.terms[period.id]?.start_date || '',
+                          end_date: current.terms[period.id]?.end_date || '',
+                          base_fee_amount: event.target.value,
+                        },
+                      },
+                    }))
+                  }
+                />
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-end">
+            <Button type="submit" loading={saveCalendar.isPending}>
+              Save calendar
+            </Button>
+          </div>
+        </form>
       </Card>
 
       <Card>
@@ -1049,7 +1247,7 @@ const AcademicStructurePage = () => {
             </div>
           ) : activeTab === 'periods' ? (
             <p className="text-sm text-slate-600">
-              Terms are shared by every class. Subjects under each term stay on the class you choose.
+              Create Term 1, Term 2, and Term 3 once. Every class and every calendar reuses them. Put dates and fees on the academic calendar, not on a new copy of the term.
             </p>
           ) : activeTab === 'offerings' ? (
             <div
@@ -1158,7 +1356,7 @@ const AcademicStructurePage = () => {
               <table className="min-w-full divide-y divide-slate-200 text-sm">
                 <thead className="bg-slate-50">
                   <tr>
-                    {[groupLabel, 'Name', 'Sequence', 'Calendar', 'Status', 'Registration'].map((label) => (
+                    {['Used by', 'Name', 'Sequence', 'Calendar dates', 'Status', 'Registration'].map((label) => (
                       <th key={label} className="px-4 py-3 text-left font-semibold uppercase text-slate-600">
                         {label}
                       </th>
@@ -1170,21 +1368,21 @@ const AcademicStructurePage = () => {
                     .slice()
                     .sort((a, b) => a.sequence - b.sequence)
                     .map((period) => {
-                      const group = groups.find((item) => item.id === period.group_id);
                       return (
                         <tr
                           key={period.id}
                           className="cursor-pointer transition hover:bg-slate-50"
                           onClick={() => {
-                            setSelectedGroupId(period.group_id);
                             setDetailState({ type: 'periods', id: period.id });
                           }}
                         >
-                          <td className="px-4 py-3">{group?.name || '-'}</td>
+                          <td className="px-4 py-3">All classes</td>
                           <td className="px-4 py-3 font-semibold text-brand-navy">{period.name}</td>
                           <td className="px-4 py-3">#{period.sequence}</td>
                           <td className="px-4 py-3">
-                            {calendarLabels[period.calendar_type as keyof typeof calendarLabels] || period.calendar_type}
+                            {period.start_date || period.end_date
+                              ? `${period.start_date || '—'} to ${period.end_date || '—'}`
+                              : 'Set on the calendar'}
                           </td>
                           <td className="px-4 py-3">
                             <Badge variant={period.status === 'active' ? 'info' : 'pending'}>{period.status}</Badge>
@@ -1569,10 +1767,8 @@ const AcademicStructurePage = () => {
           <div className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="rounded-2xl bg-slate-50 p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{groupLabel}</p>
-                <p className="mt-2 text-lg font-semibold text-brand-navy">
-                  {groups.find((group) => group.id === detailPeriod.group_id)?.name || '-'}
-                </p>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Used by</p>
+                <p className="mt-2 text-lg font-semibold text-brand-navy">All classes</p>
               </div>
               <div className="rounded-2xl bg-slate-50 p-4">
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Sequence</p>
@@ -1597,7 +1793,7 @@ const AcademicStructurePage = () => {
             </div>
             <div className="rounded-2xl border border-slate-200 p-4">
               <p className="text-sm text-slate-500">
-                Dates: {detailPeriod.start_date || 'Not set'} to {detailPeriod.end_date || 'Not set'}
+                Current calendar: {detailPeriod.start_date || 'Not set'} to {detailPeriod.end_date || 'Not set'}
               </p>
               <p className="mt-2 text-sm text-slate-500">
                 Semester base fee: {localCurrency} {Number(detailPeriod.base_fee_amount || 0).toLocaleString()}
@@ -1836,22 +2032,16 @@ const AcademicStructurePage = () => {
           }
         }}
         title={`${periodModalMode === 'create' ? 'Add' : 'Edit'} ${periodLabel}`}
-        description={`Attach a ${periodLabel.toLowerCase()} to the correct ${groupLabel.toLowerCase()} and manage deadlines from the same workflow.`}
+        description="This term is reused by every class and every academic calendar. Set its dates on the calendar."
       >
         <form
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
             const payload = {
-              ...periodForm,
+              name: periodForm.name,
               sequence: Number(periodForm.sequence),
-              registration_open: periodForm.registration_open === 'true',
-              start_date: periodForm.start_date || null,
-              end_date: periodForm.end_date || null,
-              base_fee_amount: Number(periodForm.base_fee_amount || 0),
-              minimum_payment_percent: Number(periodForm.minimum_payment_percent || 0),
-              late_registration_penalty: Number(periodForm.late_registration_penalty || 0),
-              penalty_deadline: periodForm.penalty_deadline || null,
+              calendar_type: 'term',
             };
             if (periodModalMode === 'create') {
               createPeriod.mutate(payload);
@@ -1862,26 +2052,6 @@ const AcademicStructurePage = () => {
             }
           }}
         >
-          <Select
-            label={groupLabel}
-            value={periodForm.group_id}
-            onChange={(event) => {
-              const nextGroup = groups.find((group) => group.id === event.target.value);
-              setPeriodForm((current) => ({
-                ...current,
-                group_id: event.target.value,
-                calendar_type: nextGroup?.calendar_type || current.calendar_type,
-              }));
-            }}
-            disabled={periodModalMode === 'edit'}
-          >
-            <option value="">Select {groupLabel.toLowerCase()}</option>
-            {groups.map((group) => (
-              <option key={group.id} value={group.id}>
-                {group.name}
-              </option>
-            ))}
-          </Select>
           <Input
             label={`${periodLabel} Name`}
             value={periodForm.name}
@@ -1893,87 +2063,9 @@ const AcademicStructurePage = () => {
             value={periodForm.sequence}
             onChange={(event) => setPeriodForm((current) => ({ ...current, sequence: event.target.value }))}
           />
-          {groups.find((group) => group.id === periodForm.group_id)?.level_code === 'TR' ? (
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
-              Tertiary semesters are shared across programs and reuse the institution academic window. Set the
-              registration threshold, penalty, and deadline here.
-            </div>
-          ) : (
-            <>
-              <Input
-                label="Start Date"
-                type="date"
-                value={periodForm.start_date}
-                onChange={(event) => setPeriodForm((current) => ({ ...current, start_date: event.target.value }))}
-              />
-              <Input
-                label="End Date"
-                type="date"
-                value={periodForm.end_date}
-                onChange={(event) => setPeriodForm((current) => ({ ...current, end_date: event.target.value }))}
-              />
-            </>
-          )}
-          <Input
-            label={`Semester Base Fee (${localCurrency})`}
-            type="number"
-            min="0"
-            value={periodForm.base_fee_amount}
-            onChange={(event) => setPeriodForm((current) => ({ ...current, base_fee_amount: event.target.value }))}
-          />
-          <Input
-            label="Minimum Payment Before Registration (%)"
-            type="number"
-            min="0"
-            max="100"
-            value={periodForm.minimum_payment_percent}
-            onChange={(event) =>
-              setPeriodForm((current) => ({ ...current, minimum_payment_percent: event.target.value }))
-            }
-          />
-          <Input
-            label={`Late Registration Penalty (${localCurrency})`}
-            type="number"
-            min="0"
-            value={periodForm.late_registration_penalty}
-            onChange={(event) =>
-              setPeriodForm((current) => ({ ...current, late_registration_penalty: event.target.value }))
-            }
-          />
-          <Input
-            label="Penalty Deadline"
-            type="date"
-            value={periodForm.penalty_deadline}
-            onChange={(event) => setPeriodForm((current) => ({ ...current, penalty_deadline: event.target.value }))}
-          />
-          <Select
-            label="Calendar"
-            value={periodForm.calendar_type}
-            onChange={(event) => setPeriodForm((current) => ({ ...current, calendar_type: event.target.value }))}
-            disabled={periodModalMode === 'edit'}
-          >
-            <option value="term">Term</option>
-            <option value="semester">Semester</option>
-            <option value="trimester">Trimester</option>
-            <option value="block">Block</option>
-          </Select>
-          <Select
-            label="Status"
-            value={periodForm.status}
-            onChange={(event) => setPeriodForm((current) => ({ ...current, status: event.target.value }))}
-          >
-            <option value="planned">Planned</option>
-            <option value="active">Active</option>
-            <option value="completed">Completed</option>
-          </Select>
-          <Select
-            label="Registration"
-            value={periodForm.registration_open}
-            onChange={(event) => setPeriodForm((current) => ({ ...current, registration_open: event.target.value }))}
-          >
-            <option value="false">Closed</option>
-            <option value="true">Open</option>
-          </Select>
+          <p className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+            Subjects stay on this term. The next academic year reuses the same term instead of creating it again.
+          </p>
           <div className="flex justify-end gap-3">
             <Button type="button" variant="secondary" onClick={() => setPeriodModalOpen(false)}>
               Cancel

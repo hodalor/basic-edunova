@@ -4,6 +4,7 @@ const { models, sequelize } = require('../../config/database');
 const { logAudit } = require('../../shared/services/audit-log.service');
 const { getLevelConfig, requireLevelConfig } = require('../../shared/services/level-config.service');
 const { store } = require('../../shared/store/runtime-store');
+const academicCalendar = require('../../shared/services/academic-calendar');
 const analyticsService = require('../analytics/analytics.service');
 
 const databaseReady = () =>
@@ -494,71 +495,8 @@ const listAcademicStructureFromDatabase = async ({ institutionId, levelCode }) =
   };
 };
 
-const termIdentity = (period) =>
-  `${String(period.name || '').trim().toLowerCase()}|${Number(period.sequence || 1)}`;
-
-const copyTermOntoClass = (template, group) => {
-  const periods = store.academics.structure.periods;
-  const exists = periods.some(
-    (item) =>
-      item.institution_id === template.institution_id &&
-      item.group_id === group.id &&
-      termIdentity(item) === termIdentity(template)
-  );
-  if (exists) {
-    return;
-  }
-
-  periods.push({
-    ...template,
-    id: `prd-${periods.length + 1}-${String(group.id).slice(-6)}`,
-    group_id: group.id,
-  });
-};
-
-const shareTermWithEveryClass = (institutionId, template) => {
-  store.academics.structure.groups
-    .filter((group) => group.institution_id === institutionId)
-    .forEach((group) => copyTermOntoClass(template, group));
-};
-
-const syncSharedTerms = (institutionId) => {
-  const seen = new Set();
-  store.academics.structure.periods
-    .filter((period) => period.institution_id === institutionId)
-    .forEach((period) => {
-      const key = termIdentity(period);
-      if (seen.has(key)) {
-        return;
-      }
-      seen.add(key);
-      shareTermWithEveryClass(institutionId, period);
-    });
-};
-
-const listAcademicStructureFromRuntime = async ({ institutionId, levelCode }) => {
-  syncSharedTerms(institutionId);
-  store.academics.structure.intakes = store.academics.structure.intakes || [];
-  const groups = store.academics.structure.groups.filter(
-    (item) =>
-      item.institution_id === institutionId && (!levelCode || item.level_code === levelCode)
-  );
-  const groupIds = new Set(groups.map((item) => item.id));
-
-  return {
-    groups,
-    periods: store.academics.structure.periods.filter(
-      (item) => item.institution_id === institutionId && groupIds.has(item.group_id)
-    ),
-    offerings: store.academics.structure.offerings.filter(
-      (item) => item.institution_id === institutionId && groupIds.has(item.group_id)
-    ),
-    progression_rules: [...store.academics.structure.progression_rules],
-    intakes: (store.academics.structure.intakes || []).filter(
-      (item) => item.institution_id === institutionId
-    ),
-  };
-};
+const listAcademicStructureFromRuntime = async ({ institutionId, levelCode }) =>
+  academicCalendar.present(institutionId, levelCode);
 
 const listAcademicStructure = async (context) => {
   if (databaseReady()) {
@@ -752,7 +690,7 @@ const createAcademicGroupFromRuntime = async ({ institutionId, userId, payload, 
 
   requireLevelConfig(group.level_code);
   store.academics.structure.groups.push(group);
-  syncSharedTerms(institutionId);
+  await academicCalendar.persist(institutionId);
 
   await logAudit({
     userId,
@@ -886,6 +824,7 @@ const updateAcademicGroupFromRuntime = async ({ institutionId, groupId, userId, 
     period.group_id === groupId ? { ...period, calendar_type: updated.calendar_type } : period
   );
 
+  await academicCalendar.persist(institutionId);
   await logAudit({
     userId,
     action: 'UPDATE',
@@ -982,6 +921,7 @@ const deleteAcademicGroupFromRuntime = async ({ institutionId, groupId, userId, 
     (item) => !(item.group_id === groupId && item.institution_id === institutionId)
   );
 
+  await academicCalendar.persist(institutionId);
   await logAudit({
     userId,
     action: 'DELETE',
@@ -1096,45 +1036,8 @@ const createAcademicPeriodFromDatabase = async ({ institutionId, userId, payload
 };
 
 const createAcademicPeriodFromRuntime = async ({ institutionId, userId, payload, ip }) => {
-  const group = store.academics.structure.groups.find(
-    (item) => item.id === payload.group_id && item.institution_id === institutionId
-  );
-  if (!group) {
-    throw Object.assign(new Error('Academic group not found.'), { statusCode: 404 });
-  }
-
-  const period = {
-    id: payload.id || `prd-${store.academics.structure.periods.length + 1}`,
-    institution_id: institutionId,
-    group_id: payload.group_id,
-    name: payload.name,
-    sequence: Number(payload.sequence || 1),
-    calendar_type: payload.calendar_type || group.calendar_type,
-    status: payload.status || 'planned',
-    registration_open: Boolean(payload.registration_open),
-    start_date: payload.start_date || null,
-    end_date: payload.end_date || null,
-    base_fee_amount:
-      payload.base_fee_amount === '' || payload.base_fee_amount === null || payload.base_fee_amount === undefined
-        ? 0
-        : Number(payload.base_fee_amount),
-    minimum_payment_percent:
-      payload.minimum_payment_percent === '' ||
-      payload.minimum_payment_percent === null ||
-      payload.minimum_payment_percent === undefined
-        ? 0
-        : Number(payload.minimum_payment_percent),
-    late_registration_penalty:
-      payload.late_registration_penalty === '' ||
-      payload.late_registration_penalty === null ||
-      payload.late_registration_penalty === undefined
-        ? 0
-        : Number(payload.late_registration_penalty),
-    penalty_deadline: payload.penalty_deadline || null,
-  };
-
-  store.academics.structure.periods.push(period);
-  shareTermWithEveryClass(institutionId, period);
+  const period = academicCalendar.saveTerm({ institutionId, payload });
+  await academicCalendar.persist(institutionId);
 
   await logAudit({
     userId,
@@ -1149,30 +1052,20 @@ const createAcademicPeriodFromRuntime = async ({ institutionId, userId, payload,
 };
 
 const listIntakes = async ({ institutionId }) => {
-  store.academics.structure.intakes = store.academics.structure.intakes || [];
-  return store.academics.structure.intakes.filter((item) => item.institution_id === institutionId);
+  academicCalendar.collapseTerms(institutionId);
+  return (store.academics.structure.intakes || []).filter((item) => item.institution_id === institutionId);
 };
 
 const createIntake = async ({ institutionId, payload }) => {
-  const month = String(payload.month || '').trim();
-  const shift = String(payload.shift || 'morning').trim().toLowerCase();
-  const year = Number(payload.year || new Date().getFullYear());
-  if (!month) {
-    throw Object.assign(new Error('Admission month is required.'), { statusCode: 400 });
-  }
-
-  store.academics.structure.intakes = store.academics.structure.intakes || [];
-  const record = {
-    id: `intake-${store.academics.structure.intakes.length + 1}`,
-    institution_id: institutionId,
-    year,
-    month,
-    shift,
-    class_id: payload.class_id || null,
-    name: String(payload.name || `${year} ${month} ${shift} intake`).trim(),
-  };
-  store.academics.structure.intakes.push(record);
+  const record = academicCalendar.saveIntake({ institutionId, payload });
+  await academicCalendar.persist(institutionId);
   return record;
+};
+
+const saveCalendar = async ({ institutionId, payload }) => {
+  const calendar = academicCalendar.saveCalendar({ institutionId, payload });
+  await academicCalendar.persist(institutionId);
+  return calendar;
 };
 
 const createAcademicPeriod = async (context) => {
@@ -1281,50 +1174,8 @@ const updateAcademicPeriodFromDatabase = async ({
 };
 
 const updateAcademicPeriodFromRuntime = async ({ institutionId, periodId, userId, payload, ip }) => {
-  const periodIndex = store.academics.structure.periods.findIndex(
-    (item) => item.id === periodId && item.institution_id === institutionId
-  );
-  if (periodIndex < 0) {
-    throw Object.assign(new Error('Academic period not found.'), { statusCode: 404 });
-  }
-
-  const current = store.academics.structure.periods[periodIndex];
-  const updated = {
-    ...current,
-    name: payload.name || current.name,
-    sequence:
-      payload.sequence === '' || payload.sequence === undefined
-        ? current.sequence
-        : Number(payload.sequence),
-    status: payload.status || current.status,
-    registration_open:
-      payload.registration_open === undefined
-        ? current.registration_open
-        : Boolean(payload.registration_open),
-    start_date: payload.start_date ?? current.start_date ?? null,
-    end_date: payload.end_date ?? current.end_date ?? null,
-    base_fee_amount:
-      payload.base_fee_amount === '' || payload.base_fee_amount === undefined
-        ? current.base_fee_amount || 0
-        : payload.base_fee_amount === null
-          ? 0
-          : Number(payload.base_fee_amount),
-    minimum_payment_percent:
-      payload.minimum_payment_percent === '' || payload.minimum_payment_percent === undefined
-        ? current.minimum_payment_percent || 0
-        : payload.minimum_payment_percent === null
-          ? 0
-          : Number(payload.minimum_payment_percent),
-    late_registration_penalty:
-      payload.late_registration_penalty === '' || payload.late_registration_penalty === undefined
-        ? current.late_registration_penalty || 0
-        : payload.late_registration_penalty === null
-          ? 0
-          : Number(payload.late_registration_penalty),
-    penalty_deadline: payload.penalty_deadline ?? current.penalty_deadline ?? null,
-  };
-
-  store.academics.structure.periods[periodIndex] = updated;
+  const updated = academicCalendar.updateTerm({ institutionId, periodId, payload });
+  await academicCalendar.persist(institutionId);
 
   await logAudit({
     userId,
@@ -1398,31 +1249,19 @@ const deleteAcademicPeriodFromDatabase = async ({ institutionId, periodId, userI
 };
 
 const deleteAcademicPeriodFromRuntime = async ({ institutionId, periodId, userId, ip }) => {
-  const period = store.academics.structure.periods.find(
-    (item) => item.id === periodId && item.institution_id === institutionId
-  );
-  if (!period) {
-    throw Object.assign(new Error('Academic period not found.'), { statusCode: 404 });
-  }
-
-  const removedOfferings = store.academics.structure.offerings.filter((item) => item.period_id === periodId);
-  store.academics.structure.periods = store.academics.structure.periods.filter(
-    (item) => !(item.id === periodId && item.institution_id === institutionId)
-  );
-  store.academics.structure.offerings = store.academics.structure.offerings.filter(
-    (item) => !(item.period_id === periodId && item.institution_id === institutionId)
-  );
+  const removed = academicCalendar.deleteTerm({ institutionId, periodId });
+  await academicCalendar.persist(institutionId);
 
   await logAudit({
     userId,
     action: 'DELETE',
     resourceType: 'academic_period',
     resourceId: periodId,
-    previousValues: period,
+    previousValues: removed.term,
     ip,
   });
 
-  return { id: periodId, deleted: true, removed_offerings: removedOfferings.length };
+  return { id: periodId, deleted: true, removed_offerings: removed.removed_offerings };
 };
 
 const deleteAcademicPeriod = async (context) => {
@@ -1565,14 +1404,15 @@ const createAcademicOfferingFromRuntime = async ({ institutionId, userId, payloa
     throw Object.assign(new Error('Academic group not found.'), { statusCode: 404 });
   }
 
+  academicCalendar.collapseTerms(institutionId);
   const period = store.academics.structure.periods.find(
     (item) =>
       item.id === payload.period_id &&
-      item.group_id === payload.group_id &&
-      item.institution_id === institutionId
+      item.institution_id === institutionId &&
+      (!item.group_id || item.group_id === payload.group_id)
   );
   if (!period) {
-    throw Object.assign(new Error('Academic period not found for this group.'), {
+    throw Object.assign(new Error('Academic period not found.'), {
       statusCode: 404,
     });
   }
@@ -1619,6 +1459,7 @@ const createAcademicOfferingFromRuntime = async ({ institutionId, userId, payloa
   };
 
   store.academics.structure.offerings.push(offering);
+  await academicCalendar.persist(institutionId);
 
   await logAudit({
     userId,
@@ -1800,6 +1641,7 @@ const updateAcademicOfferingFromRuntime = async ({
   };
 
   store.academics.structure.offerings[offeringIndex] = updated;
+  await academicCalendar.persist(institutionId);
 
   await logAudit({
     userId,
@@ -1868,6 +1710,7 @@ const deleteAcademicOfferingFromRuntime = async ({ institutionId, offeringId, us
   store.academics.structure.offerings = store.academics.structure.offerings.filter(
     (item) => !(item.id === offeringId && item.institution_id === institutionId)
   );
+  await academicCalendar.persist(institutionId);
 
   await logAudit({
     userId,
@@ -2312,6 +2155,7 @@ module.exports = {
   listAcademicStructure,
   listIntakes,
   createIntake,
+  saveCalendar,
   createAcademicGroup,
   updateAcademicGroup,
   deleteAcademicGroup,

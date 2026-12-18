@@ -10,6 +10,7 @@ const { sequelize, connectDatabase } = require('./src/config/database');
 const { connectMongo, disconnectMongo } = require('./src/config/mongo');
 const { hydrateRuntimeStore } = require('./src/shared/services/mongo-directory');
 const schoolRecords = require('./src/shared/services/school-records');
+const academicCalendar = require('./src/shared/services/academic-calendar');
 const { redisClient, connectRedis } = require('./src/config/redis');
 
 const app = createApp();
@@ -42,6 +43,7 @@ const startServer = async () => {
     await connectMongo();
     await hydrateRuntimeStore();
     await schoolRecords.restoreLedgers();
+    await academicCalendar.restoreAll();
     try {
       await connectRedis();
     } catch (error) {
