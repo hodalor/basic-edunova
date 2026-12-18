@@ -410,8 +410,8 @@ const activeTerm = (institutionId, year) => {
   );
 };
 
-const present = (institutionId, levelCode) => {
-  collapseTerms(institutionId);
+const present = async (institutionId, levelCode) => {
+  await hydrateInstitution(institutionId);
   const academics = structure();
   const groups = academics.groups.filter(
     (item) => item.institution_id === institutionId && (!levelCode || item.level_code === levelCode)
@@ -428,39 +428,73 @@ const present = (institutionId, levelCode) => {
   };
 };
 
-const persist = async (institutionId) => {
+const mergeSavedAcademics = (institutionId, saved) => {
+  if (!saved) {
+    return;
+  }
   const academics = structure();
+  const merge = (key) => {
+    academics[key] = academics[key] || [];
+    (saved[key] || []).forEach((item) => {
+      if (!item || !item.id) {
+        return;
+      }
+      if (!academics[key].some((current) => String(current.id) === String(item.id))) {
+        academics[key].push(item);
+      }
+    });
+  };
+  ['groups', 'periods', 'offerings', 'intakes', 'calendars'].forEach(merge);
+  if (Array.isArray(saved.progression_rules) && saved.progression_rules.length) {
+    academics.progression_rules = Array.from(
+      new Set([...(academics.progression_rules || []), ...saved.progression_rules])
+    );
+  }
+  collapseTerms(institutionId);
+};
+
+const hydrateInstitution = async (institutionId) => {
   const settings = (await readSchoolSettings(institutionId)) || {};
-  settings.academics = {
-    ...(settings.academics || {}),
+  mergeSavedAcademics(institutionId, settings.academics);
+  return settings;
+};
+
+const persist = async (institutionId) => {
+  const settings = await hydrateInstitution(institutionId);
+  const academics = structure();
+  const next = {
     groups: academics.groups.filter((item) => item.institution_id === institutionId),
     periods: academics.periods.filter((item) => item.institution_id === institutionId),
     offerings: academics.offerings.filter((item) => item.institution_id === institutionId),
     intakes: academics.intakes.filter((item) => item.institution_id === institutionId),
     calendars: academics.calendars.filter((item) => item.institution_id === institutionId),
-    progression_rules: academics.progression_rules,
+    progression_rules: academics.progression_rules || [],
+  };
+  const previous = settings.academics || {};
+  const prefer = (key) => {
+    if (next[key].length > 0) {
+      return next[key];
+    }
+    return Array.isArray(previous[key]) ? previous[key] : [];
+  };
+  settings.academics = {
+    ...previous,
+    groups: prefer('groups'),
+    periods: prefer('periods'),
+    offerings: prefer('offerings'),
+    intakes: prefer('intakes'),
+    calendars: prefer('calendars'),
+    progression_rules:
+      next.progression_rules.length > 0
+        ? next.progression_rules
+        : previous.progression_rules || [],
   };
   await writeSchoolSettings(institutionId, settings);
 };
 
 const restoreAll = async () => {
   for (const school of store.platform.institutions || []) {
-    const saved = school.settings?.academics;
-    if (!saved) {
-      continue;
-    }
-    const academics = structure();
-    const institutionId = school.id;
-    const merge = (key) => {
-      (saved[key] || []).forEach((item) => {
-        if (!academics[key].some((current) => current.id === item.id)) {
-          academics[key].push(item);
-        }
-      });
-    };
-    ['groups', 'periods', 'offerings', 'intakes', 'calendars'].forEach(merge);
-    collapseTerms(institutionId);
-    await persist(institutionId);
+    await hydrateInstitution(school.id);
   }
 };
 
@@ -478,5 +512,6 @@ module.exports = {
   activeTerm,
   present,
   persist,
+  hydrateInstitution,
   restoreAll,
 };

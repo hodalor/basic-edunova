@@ -30,6 +30,7 @@ const ensureFinanceSettings = (settings) => {
     next.finance.default_international_currency ||
     next.finance.currencies.find((item) => item !== next.finance.default_local_currency) ||
     'USD';
+  next.finance.manual_approval_required = Boolean(next.finance.manual_approval_required);
   next.access_control = next.access_control || {};
   next.access_control.finance_approval_grants = next.access_control.finance_approval_grants || {};
   next.branding = next.branding || {};
@@ -1510,6 +1511,19 @@ const listPayments = async ({ institutionId, query = {} }) => {
 };
 
 const getFinanceSettings = async ({ institutionId }) => {
+  const { readSchoolSettings } = require('../../shared/services/mongo-directory');
+  const schoolSettings = await readSchoolSettings(institutionId);
+  if (schoolSettings && Object.keys(schoolSettings).length) {
+    const settings = ensureFinanceSettings(schoolSettings);
+    return {
+      currencies: settings.finance.currencies,
+      default_local_currency: settings.finance.default_local_currency,
+      default_international_currency: settings.finance.default_international_currency,
+      manual_approval_required: Boolean(settings.finance.manual_approval_required),
+      branding: settings.branding,
+    };
+  }
+
   if (models.Institution) {
     const institution = await models.Institution.findByPk(institutionId, {
       attributes: ['id', 'settings'],
@@ -1522,6 +1536,7 @@ const getFinanceSettings = async ({ institutionId }) => {
       currencies: settings.finance.currencies,
       default_local_currency: settings.finance.default_local_currency,
       default_international_currency: settings.finance.default_international_currency,
+      manual_approval_required: Boolean(settings.finance.manual_approval_required),
       branding: settings.branding,
     };
   }
@@ -1532,6 +1547,7 @@ const getFinanceSettings = async ({ institutionId }) => {
     currencies: settings.finance.currencies,
     default_local_currency: settings.finance.default_local_currency,
     default_international_currency: settings.finance.default_international_currency,
+    manual_approval_required: Boolean(settings.finance.manual_approval_required),
     branding: settings.branding,
   };
 };
@@ -1577,6 +1593,9 @@ const updateFinanceSettings = async ({ institutionId, userId, payload, ip }) => 
     settings.finance.currencies = nextCurrencies;
     settings.finance.default_local_currency = defaultLocal;
     settings.finance.default_international_currency = defaultInternational;
+    if (payload.manual_approval_required !== undefined) {
+      settings.finance.manual_approval_required = Boolean(payload.manual_approval_required);
+    }
     settings.branding = {
       ...settings.branding,
       letterhead_name: String(payload.branding?.letterhead_name || '').trim(),
@@ -1597,6 +1616,7 @@ const updateFinanceSettings = async ({ institutionId, userId, payload, ip }) => 
       currencies: settings.finance.currencies,
       default_local_currency: settings.finance.default_local_currency,
       default_international_currency: settings.finance.default_international_currency,
+      manual_approval_required: Boolean(settings.finance.manual_approval_required),
       branding: settings.branding,
     };
     await logAudit({
@@ -1611,16 +1631,21 @@ const updateFinanceSettings = async ({ institutionId, userId, payload, ip }) => 
     return newValues;
   }
 
-  const settings = ensureFinanceSettings(store.settings || {});
+  const { readSchoolSettings, writeSchoolSettings } = require('../../shared/services/mongo-directory');
+  const settings = ensureFinanceSettings((await readSchoolSettings(institutionId)) || store.settings || {});
   const oldValues = {
     currencies: settings.finance.currencies,
     default_local_currency: settings.finance.default_local_currency,
     default_international_currency: settings.finance.default_international_currency,
+    manual_approval_required: Boolean(settings.finance.manual_approval_required),
     branding: settings.branding,
   };
   settings.finance.currencies = nextCurrencies;
   settings.finance.default_local_currency = defaultLocal;
   settings.finance.default_international_currency = defaultInternational;
+  if (payload.manual_approval_required !== undefined) {
+    settings.finance.manual_approval_required = Boolean(payload.manual_approval_required);
+  }
   settings.branding = {
     ...settings.branding,
     letterhead_name: String(payload.branding?.letterhead_name || '').trim(),
@@ -1637,10 +1662,12 @@ const updateFinanceSettings = async ({ institutionId, userId, payload, ip }) => 
     signature_url: String(payload.branding?.signature_url || '').trim(),
   };
   store.settings = settings;
+  await writeSchoolSettings(institutionId, settings);
   const newValues = {
     currencies: settings.finance.currencies,
     default_local_currency: settings.finance.default_local_currency,
     default_international_currency: settings.finance.default_international_currency,
+    manual_approval_required: Boolean(settings.finance.manual_approval_required),
     branding: settings.branding,
   };
   await logAudit({

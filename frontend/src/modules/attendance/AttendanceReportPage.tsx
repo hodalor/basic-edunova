@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 
 import { eduovaApi } from '../../api/eduovaApi';
@@ -46,8 +47,10 @@ const rowClassName = (rate: number) => {
 };
 
 const AttendanceReportPage = () => {
-  const [from, setFrom] = useState('2026-06-01');
-  const [to, setTo] = useState('2026-06-30');
+  const today = new Date().toISOString().slice(0, 10);
+  const monthStart = `${today.slice(0, 8)}01`;
+  const [from, setFrom] = useState(monthStart);
+  const [to, setTo] = useState(today);
   const [groupId, setGroupId] = useState('');
   const institution = useAuthStore((state) => state.institution);
   const tenantContext = useAuthStore((state) => state.tenantContext);
@@ -55,8 +58,14 @@ const AttendanceReportPage = () => {
   const activeInstitutionId = activeInstitution?.id || null;
   const allowedLevels = getInstitutionLevels(activeInstitution);
   const { data, isLoading } = useQuery({
-    queryKey: ['attendance-report'],
-    queryFn: eduovaApi.attendance.report,
+    queryKey: ['attendance-report', activeInstitutionId, from, to, groupId],
+    queryFn: () =>
+      eduovaApi.attendance.report({
+        from,
+        to,
+        group_id: groupId || undefined,
+      }),
+    enabled: Boolean(activeInstitutionId),
   });
   const { data: structure, isLoading: structureLoading } = useQuery<AcademicStructureResponse>({
     queryKey: ['academic-structure', 'attendance-report', activeInstitutionId],
@@ -68,6 +77,29 @@ const AttendanceReportPage = () => {
   const groups = ((structure?.groups || []) as AcademicGroup[]).filter(
     (group) => !allowedLevels.length || allowedLevels.includes(group.level_code as EducationLevelCode)
   );
+
+  const exportCsv = () => {
+    if (!rows.length) {
+      toast.error('No attendance rows to export for this period.');
+      return;
+    }
+    const header = ['Student', 'Total Days', 'Present', 'Absent', 'Late', 'Attendance %'];
+    const lines = rows.map((row) =>
+      [row.student, row.days, row.present, row.absent, row.late, `${row.rate}%`]
+        .map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`)
+        .join(',')
+    );
+    const blob = new Blob([[header.join(','), ...lines].join('\n')], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `attendance-${from}-to-${to}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    toast.success('Attendance export downloaded.');
+  };
 
   if (isLoading || structureLoading) {
     return <PageLoader />;
@@ -93,8 +125,12 @@ const AttendanceReportPage = () => {
           <DatePicker label="From" value={from} onChange={setFrom} />
           <DatePicker label="To" value={to} onChange={setTo} />
           <div className="flex items-end gap-3">
-            <Button variant="secondary">Export Excel</Button>
-            <Button variant="secondary">Print</Button>
+            <Button variant="secondary" onClick={exportCsv}>
+              Export CSV
+            </Button>
+            <Button variant="secondary" onClick={() => window.print()}>
+              Print
+            </Button>
           </div>
         </div>
         {!groups.length ? (

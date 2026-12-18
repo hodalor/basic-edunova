@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Download, FileBadge2, PencilLine } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
@@ -562,10 +563,24 @@ const StudentDetailPage = () => {
                   label="Student Photo"
                   value={photoUrl}
                   folder="students/photos"
-                  helperText="Upload the actual student passport photo."
+                  helperText="Upload the actual student passport photo. It saves as soon as the upload finishes."
                   previewClassName="min-h-0 p-4"
                   imageClassName="max-h-52"
-                  onUploaded={(media) => setPhotoUrl(media?.url || '')}
+                  onUploaded={async (media) => {
+                    const nextUrl = media?.url || '';
+                    setPhotoUrl(nextUrl);
+                    if (!nextUrl || !studentId) {
+                      return;
+                    }
+                    try {
+                      await updateStudent.mutateAsync({
+                        studentId,
+                        photo_url: nextUrl,
+                      });
+                    } catch (_error) {
+                      toast.error('Photo uploaded, but saving to the student profile failed.');
+                    }
+                  }}
                 />
                 <MediaUploadField
                   label="ID Card Front"
@@ -574,7 +589,21 @@ const StudentDetailPage = () => {
                   helperText="Upload the front side of the student ID card."
                   previewClassName="min-h-0 p-4"
                   imageClassName="max-h-52"
-                  onUploaded={(media) => setIdCardFrontUrl(media?.url || '')}
+                  onUploaded={async (media) => {
+                    const nextUrl = media?.url || '';
+                    setIdCardFrontUrl(nextUrl);
+                    if (!nextUrl || !studentId) {
+                      return;
+                    }
+                    try {
+                      await updateStudent.mutateAsync({
+                        studentId,
+                        id_card_front_url: nextUrl,
+                      });
+                    } catch (_error) {
+                      toast.error('Unable to save the ID card front image.');
+                    }
+                  }}
                 />
                 <MediaUploadField
                   label="ID Card Back"
@@ -583,7 +612,21 @@ const StudentDetailPage = () => {
                   helperText="Upload the back side of the student ID card."
                   previewClassName="min-h-0 p-4"
                   imageClassName="max-h-52"
-                  onUploaded={(media) => setIdCardBackUrl(media?.url || '')}
+                  onUploaded={async (media) => {
+                    const nextUrl = media?.url || '';
+                    setIdCardBackUrl(nextUrl);
+                    if (!nextUrl || !studentId) {
+                      return;
+                    }
+                    try {
+                      await updateStudent.mutateAsync({
+                        studentId,
+                        id_card_back_url: nextUrl,
+                      });
+                    } catch (_error) {
+                      toast.error('Unable to save the ID card back image.');
+                    }
+                  }}
                 />
               </div>
             </Card>

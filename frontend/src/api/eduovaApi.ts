@@ -550,8 +550,20 @@ export const eduovaApi = {
     gradebook: async () => (await axiosInstance.get('/v1/academics/gradebook')).data.data,
   },
   attendance: {
-    taking: () => requestOrDefault(async () => (await axiosInstance.get('/attendance/today')).data.data, []),
-    report: async () => (await axiosInstance.get('/attendance/report')).data.data,
+    taking: (params?: { group_id?: string }) =>
+      requestOrDefault(
+        async () =>
+          (
+            await axiosInstance.get('/attendance/today', {
+              params: params?.group_id ? { group_id: params.group_id } : undefined,
+            })
+          ).data.data,
+        []
+      ),
+    report: async (params?: { from?: string; to?: string; group_id?: string }) =>
+      (await axiosInstance.get('/attendance/report', { params })).data.data,
+    submitSession: async (payload: Record<string, unknown>) =>
+      (await axiosInstance.post('/attendance/sessions', payload)).data.data,
   },
   timetable: {
     grid: async () => (await axiosInstance.get('/timetable')).data.data,

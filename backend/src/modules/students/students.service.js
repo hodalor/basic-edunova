@@ -1513,6 +1513,7 @@ const createStudentInDatabase = async ({ institutionId, payload, actorId, ip }) 
 };
 
 const createStudentInRuntime = async ({ institutionId, payload }) => {
+  await academicCalendar.hydrateInstitution(institutionId);
   const groupId = payload.group_id || payload.class_id;
   const group = (store.academics.structure.groups || []).find(
     (item) => item.institution_id === institutionId && String(item.id) === String(groupId)
@@ -1530,13 +1531,47 @@ const createStudentInRuntime = async ({ institutionId, payload }) => {
     });
   }
 
+  let parentId = payload.parent_id || payload.parent_link || null;
+  const guardianName = String(payload.guardian_name || payload.guardianName || '').trim();
+  const guardianPhone = String(payload.guardian_phone || payload.guardianPhone || '').trim();
+  if (!parentId && guardianName) {
+    const bcrypt = require('bcryptjs');
+    const names = String(guardianName).split(/\s+/);
+    const firstName = names[0] || 'Parent';
+    const lastName = names.slice(1).join(' ') || 'Guardian';
+    const parentPassword = String(payload.guardian_password || payload.temporary_password || '12345678');
+    const parentAccountId = `par-${Date.now().toString(36)}`;
+    const passwordHash = await bcrypt.hash(parentPassword, 10);
+    store.users.accounts = store.users.accounts || [];
+    const parentUser = {
+      id: parentAccountId,
+      institution_id: institutionId,
+      role: 'parent',
+      email: payload.guardian_email || null,
+      phone: guardianPhone || null,
+      first_name: firstName,
+      last_name: lastName,
+      full_name: guardianName,
+      password_hash: passwordHash,
+      is_active: true,
+    };
+    store.users.accounts.push(parentUser);
+    try {
+      const { saveSchoolAccount } = require('../../shared/services/mongo-directory');
+      await saveSchoolAccount(parentUser);
+    } catch (_error) {
+      // Parent stays available in the runtime store.
+    }
+    parentId = parentAccountId;
+  }
+
   const studentNumber = await schoolRecords.allocateStudentNumber(institutionId);
   const nextId = `stu-${String(store.students.profiles.length + 1).padStart(3, '0')}`;
   const fullName = `${payload.first_name || payload.firstName || ''} ${payload.last_name || payload.lastName || ''}`.trim();
   const student = {
     id: nextId,
     institution_id: institutionId,
-    parent_id: payload.parent_id || null,
+    parent_id: parentId,
     student_number: studentNumber,
     current_group_id: group.id,
     current_period_id: period.id,
@@ -1544,9 +1579,13 @@ const createStudentInRuntime = async ({ institutionId, payload }) => {
     last_name: payload.last_name || payload.lastName,
     email: payload.email || null,
     full_name: fullName,
+    name: fullName,
     class_id: group.id,
     class_name: group.name,
+    className: group.name,
     level_code: payload.level_code || payload.level,
+    level: payload.level_code || payload.level,
+    student_category: payload.student_category || 'local',
     date_of_birth: payload.date_of_birth || payload.dateOfBirth || null,
     nationality: payload.nationality || null,
     id_type: payload.id_type || null,
@@ -1559,9 +1598,15 @@ const createStudentInRuntime = async ({ institutionId, payload }) => {
     postal_address: payload.postal_address || null,
     sponsor_type: payload.sponsor_type || 'self',
     sponsor_name: payload.sponsor_name || null,
+    guardian_name: guardianName || null,
+    guardian_phone: guardianPhone || null,
+    guardian_relation: payload.guardian_relation || 'Guardian',
+    guardian: guardianName || 'No guardian linked',
     photo_url: payload.photo_url || null,
+    photo: payload.photo_url || null,
     id_card_front_url: payload.id_card_front_url || null,
     id_card_back_url: payload.id_card_back_url || null,
+    status: 'active',
     attendance_percent: 0,
     balance_due: 0,
     next_exam: null,
@@ -1574,7 +1619,12 @@ const createStudentInRuntime = async ({ institutionId, payload }) => {
     period,
   });
   await schoolRecords.snapshot(institutionId);
-  return { ...student, invoice };
+  return {
+    ...student,
+    invoice,
+    guardian_account_id: parentId,
+    guardian_temp_password: parentId && !payload.parent_id && !payload.parent_link ? String(payload.guardian_password || payload.temporary_password || '12345678') : undefined,
+  };
 };
 
 const createStudent = async ({ institutionId, payload, actorId, ip }) => {

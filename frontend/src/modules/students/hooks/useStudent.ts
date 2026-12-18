@@ -124,4 +124,6 @@ export const useStudent = (studentId?: string) =>
     queryKey: ['student', studentId],
     enabled: Boolean(studentId),
     queryFn: async () => (await eduovaApi.students.detail(studentId as string)) as StudentDetail,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });

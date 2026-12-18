@@ -253,8 +253,34 @@ const writeSchoolSettings = async (institutionId, settings) => {
   return settings;
 };
 
+const saveSchoolAccount = async (account) => {
+  if (!(await ensureDirectory()) || !account?.id) {
+    return account;
+  }
+  await SchoolAccount.findByIdAndUpdate(
+    account.id,
+    {
+      _id: account.id,
+      institution_id: account.institution_id,
+      email: account.email ? String(account.email).toLowerCase() : null,
+      phone: account.phone || null,
+      student_number: account.student_number || null,
+      admission_number: account.admission_number || null,
+      password_hash: account.password_hash,
+      role: account.role,
+      first_name: account.first_name || '',
+      last_name: account.last_name || '',
+      profile_photo: account.profile_photo || null,
+      is_active: account.is_active !== false,
+    },
+    { upsert: true, setDefaultsOnInsert: true }
+  );
+  return account;
+};
+
 module.exports = {
   saveSchool,
+  saveSchoolAccount,
   hydrateRuntimeStore,
   findSchoolByCode,
   findSchoolById,

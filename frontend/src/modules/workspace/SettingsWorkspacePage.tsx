@@ -23,6 +23,7 @@ interface FinanceSettings {
   currencies: string[];
   default_local_currency: string;
   default_international_currency: string;
+  manual_approval_required?: boolean;
   branding?: BrandingSettings;
 }
 
@@ -81,6 +82,9 @@ const SettingsWorkspacePage = () => {
   const [defaultInternationalCurrency, setDefaultInternationalCurrency] = useState(
     financeSettings.default_international_currency
   );
+  const [manualApprovalRequired, setManualApprovalRequired] = useState(
+    Boolean(financeSettings.manual_approval_required)
+  );
   const [brandingForm, setBrandingForm] = useState<BrandingSettings>(
     financeSettings.branding ?? fallbackFinanceSettings.branding!
   );
@@ -126,12 +130,14 @@ const SettingsWorkspacePage = () => {
     setCurrencyInput(financeSettings.currencies.join(', '));
     setDefaultLocalCurrency(financeSettings.default_local_currency);
     setDefaultInternationalCurrency(financeSettings.default_international_currency);
+    setManualApprovalRequired(Boolean(financeSettings.manual_approval_required));
     setBrandingForm(financeSettings.branding ?? fallbackFinanceSettings.branding!);
   }, [
     financeSettings.branding,
     financeSettings.currencies,
     financeSettings.default_international_currency,
     financeSettings.default_local_currency,
+    financeSettings.manual_approval_required,
   ]);
 
   const currencyOptions = useMemo(() => {
@@ -161,6 +167,7 @@ const SettingsWorkspacePage = () => {
         currencies: currencyOptions,
         default_local_currency: defaultLocalCurrency,
         default_international_currency: defaultInternationalCurrency,
+        manual_approval_required: manualApprovalRequired,
         branding: brandingForm,
       }),
     onSuccess: () => {
@@ -493,6 +500,21 @@ const SettingsWorkspacePage = () => {
                     </option>
                   ))}
                 </Select>
+                <label className="md:col-span-2 flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={manualApprovalRequired}
+                    onChange={(event) => setManualApprovalRequired(event.target.checked)}
+                  />
+                  <span>
+                    Require manual fee approval
+                    <span className="mt-1 block text-xs text-slate-500">
+                      When on, recorded payments need proof of payment, a manager check, then account officer approval
+                      before they hit the invoice.
+                    </span>
+                  </span>
+                </label>
               </div>
             </Card>
 

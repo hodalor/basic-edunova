@@ -154,7 +154,7 @@ interface GradeScaleDefinition {
   class_designations: ClassDesignationRule[];
 }
 
-type StructureTab = 'groups' | 'periods' | 'offerings' | 'grades';
+type StructureTab = 'groups' | 'periods' | 'offerings' | 'grades' | 'intakes' | 'calendars';
 type DetailState =
   | { type: 'groups'; id: string }
   | { type: 'periods'; id: string }
@@ -325,6 +325,7 @@ const AcademicStructurePage = () => {
     end_date: '2027-12-31',
     terms: {} as Record<string, { start_date: string; end_date: string; base_fee_amount: string }>,
   });
+  const [calendarEditing, setCalendarEditing] = useState(true);
   const [selectedGradeLevel, setSelectedGradeLevel] = useState<EducationLevelCode>('PR');
   const [gradeScaleForm, setGradeScaleForm] = useState<GradeScaleDefinition>({
     level_code: 'PR',
@@ -479,6 +480,7 @@ const AcademicStructurePage = () => {
     const calendar = (data?.calendars || []).find(
       (item: AcademicCalendar) => String(item.year) === calendarForm.year
     );
+    setCalendarEditing(!calendar);
     setCalendarForm((current) => ({
       ...current,
       start_date: calendar?.start_date || `${current.year}-01-01`,
@@ -822,6 +824,7 @@ const AcademicStructurePage = () => {
     mutationFn: (payload: Record<string, unknown>) => eduovaApi.academics.saveCalendar(payload),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['academic-structure', activeInstitutionId] });
+      setCalendarEditing(false);
       toast.success('Academic calendar saved. Existing terms and subjects stay in place.');
     },
     onError: (error: unknown) => {
@@ -902,10 +905,18 @@ const AcademicStructurePage = () => {
     { id: 'periods', label: periodListLabel, count: filteredPeriods.length },
     { id: 'offerings', label: offeringListLabel, count: filteredOfferings.length },
     { id: 'grades', label: 'Grades', count: gradeScaleForm.rules.length },
+    { id: 'intakes', label: 'Intakes', count: (data?.intakes || []).length },
+    { id: 'calendars', label: 'Calendar', count: (data?.calendars || []).length },
   ];
 
   const openCreateModal = (tab: StructureTab) => {
     setActiveTab(tab);
+    if (tab === 'intakes' || tab === 'calendars') {
+      if (tab === 'calendars') {
+        setCalendarEditing(true);
+      }
+      return;
+    }
     if (tab === 'grades') {
       setGradeScaleForm((current) => ({
         ...current,
@@ -1021,6 +1032,7 @@ const AcademicStructurePage = () => {
     <div className="space-y-6">
       <PageHeader title="Academic Structure" />
 
+      {activeTab === 'intakes' ? (
       <Card
         title="Admission intakes"
         description="An intake is a year, any month, and a shift. It uses that year's academic calendar, so the same classes, terms, and subjects stay in place."
@@ -1090,15 +1102,21 @@ const AcademicStructurePage = () => {
           ))}
         </div>
       </Card>
+      ) : null}
 
+      {activeTab === 'calendars' ? (
       <Card
         title="Academic calendar"
-        description="Calendars carry the start date, end date, and fees. Term 1, Term 2, and Term 3, plus their subjects, are reused every year."
+        description="Calendars carry the start date, end date, and fees. Term 1, Term 2, and Term 3, plus their subjects, are reused every year. Create 2027, 2028, 2029 and later without recreating terms."
       >
         <form
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
+            if (!calendarEditing) {
+              setCalendarEditing(true);
+              return;
+            }
             saveCalendar.mutate({
               year: Number(calendarForm.year),
               name: calendarForm.year,
@@ -1113,22 +1131,41 @@ const AcademicStructurePage = () => {
             });
           }}
         >
+          <div className="flex flex-wrap gap-2">
+            {(data?.calendars || []).map((calendar: AcademicCalendar) => (
+              <button
+                key={calendar.id}
+                type="button"
+                className={`rounded-full px-3 py-1 text-sm font-semibold ${
+                  String(calendar.year) === calendarForm.year
+                    ? 'bg-brand-navy text-white'
+                    : 'bg-slate-100 text-slate-700'
+                }`}
+                onClick={() => setCalendarForm((current) => ({ ...current, year: String(calendar.year) }))}
+              >
+                {calendar.year}
+              </button>
+            ))}
+          </div>
           <div className="grid gap-3 md:grid-cols-3">
             <Input
               label="Year"
               value={calendarForm.year}
+              disabled={!calendarEditing}
               onChange={(event) => setCalendarForm((current) => ({ ...current, year: event.target.value }))}
             />
             <Input
               label="Calendar starts"
               type="date"
               value={calendarForm.start_date}
+              disabled={!calendarEditing}
               onChange={(event) => setCalendarForm((current) => ({ ...current, start_date: event.target.value }))}
             />
             <Input
               label="Calendar ends"
               type="date"
               value={calendarForm.end_date}
+              disabled={!calendarEditing}
               onChange={(event) => setCalendarForm((current) => ({ ...current, end_date: event.target.value }))}
             />
           </div>
@@ -1143,6 +1180,7 @@ const AcademicStructurePage = () => {
                   label="Starts"
                   type="date"
                   value={calendarForm.terms[period.id]?.start_date || ''}
+                  disabled={!calendarEditing}
                   onChange={(event) =>
                     setCalendarForm((current) => ({
                       ...current,
@@ -1161,6 +1199,7 @@ const AcademicStructurePage = () => {
                   label="Ends"
                   type="date"
                   value={calendarForm.terms[period.id]?.end_date || ''}
+                  disabled={!calendarEditing}
                   onChange={(event) =>
                     setCalendarForm((current) => ({
                       ...current,
@@ -1180,6 +1219,7 @@ const AcademicStructurePage = () => {
                   type="number"
                   min="0"
                   value={calendarForm.terms[period.id]?.base_fee_amount || ''}
+                  disabled={!calendarEditing}
                   onChange={(event) =>
                     setCalendarForm((current) => ({
                       ...current,
@@ -1197,13 +1237,20 @@ const AcademicStructurePage = () => {
               </div>
             ))}
           </div>
-          <div className="flex justify-end">
-            <Button type="submit" loading={saveCalendar.isPending}>
-              Save calendar
-            </Button>
+          <div className="flex justify-end gap-2">
+            {!calendarEditing ? (
+              <Button type="button" onClick={() => setCalendarEditing(true)}>
+                Edit
+              </Button>
+            ) : (
+              <Button type="submit" loading={saveCalendar.isPending}>
+                Save
+              </Button>
+            )}
           </div>
         </form>
       </Card>
+      ) : null}
 
       <Card>
         <div className="flex flex-col gap-4 border-b border-slate-200 pb-4">
@@ -1224,11 +1271,29 @@ const AcademicStructurePage = () => {
                 </button>
               ))}
             </div>
+            {activeTab !== 'intakes' && activeTab !== 'calendars' ? (
             <Button leftIcon={<PlusCircle className="h-4 w-4" />} onClick={() => openCreateModal(activeTab)}>
               {activeTab === 'grades'
                 ? 'Add Grade Rule'
                 : `Add ${activeTab === 'groups' ? groupLabel : activeTab === 'periods' ? periodLabel : offeringLabel}`}
             </Button>
+            ) : activeTab === 'calendars' ? (
+              <Button
+                onClick={() => {
+                  const years = (data?.calendars || []).map((item: AcademicCalendar) => Number(item.year) || 0);
+                  const nextYear = Math.max(new Date().getFullYear(), ...years, Number(calendarForm.year) || 0) + 1;
+                  setCalendarForm((current) => ({
+                    ...current,
+                    year: String(nextYear),
+                    start_date: `${nextYear}-01-01`,
+                    end_date: `${nextYear}-12-31`,
+                  }));
+                  setCalendarEditing(true);
+                }}
+              >
+                New future year
+              </Button>
+            ) : null}
           </div>
 
           {activeTab === 'grades' ? (

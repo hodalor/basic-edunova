@@ -24,6 +24,7 @@ import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import EmptyState from '../../components/ui/EmptyState';
 import Input from '../../components/ui/Input';
+import MediaUploadField from '../../components/ui/MediaUploadField';
 import Modal from '../../components/ui/Modal';
 import PageLoader from '../../components/ui/PageLoader';
 import SearchInput from '../../components/ui/SearchInput';
@@ -208,6 +209,7 @@ interface StudentLookupRow {
 interface FinanceSettings {
   default_local_currency: string;
   default_international_currency: string;
+  manual_approval_required?: boolean;
 }
 
 const resolveApiErrorMessage = (error: unknown, fallback: string) => {
@@ -279,6 +281,10 @@ const FinanceDashboardPage = () => {
   const [gatewayAmount, setGatewayAmount] = useState('');
   const [gatewayPhone, setGatewayPhone] = useState('');
   const [gatewayReference, setGatewayReference] = useState('');
+  const [selectedApproval, setSelectedApproval] = useState<PaymentApprovalRow | null>(null);
+  const [approvalRemark, setApprovalRemark] = useState('');
+  const [approvalAction, setApprovalAction] = useState<'approve' | 'reject' | null>(null);
+  const [proofUrl, setProofUrl] = useState('');
 
   const invalidateFinance = () => {
     queryClient.invalidateQueries({ queryKey: ['finance-invoices', activeInstitutionId] });
@@ -460,13 +466,20 @@ const FinanceDashboardPage = () => {
 
   const recordPayment = useMutation({
     mutationFn: async (values: PaymentValues) => {
-      if (values.requiresApproval) {
+      const requireManualApproval = Boolean(financeSettingsQuery.data?.manual_approval_required);
+      if (requireManualApproval || values.requiresApproval) {
+        if (!proofUrl && !values.proofReference) {
+          throw Object.assign(new Error('Upload proof of payment before submitting for approval.'), {
+            response: { data: { message: 'Upload proof of payment before submitting for approval.' } },
+          });
+        }
         return eduovaApi.finance.initiatePaymentApproval({
           invoice_id: values.invoiceId,
           amount: Number(values.amount),
           payment_method: values.paymentMethod,
           transaction_ref: values.transactionRef || undefined,
-          proof_reference: values.proofReference || undefined,
+          proof_url: proofUrl || undefined,
+          proof_reference: values.proofReference || proofUrl || undefined,
           notes: values.notes || undefined,
         });
       }
@@ -482,6 +495,7 @@ const FinanceDashboardPage = () => {
     onSuccess: () => {
       toast.success('Payment request saved successfully.');
       setPaymentOpen(false);
+      setProofUrl('');
       paymentForm.reset();
       invalidateFinance();
     },
@@ -489,10 +503,25 @@ const FinanceDashboardPage = () => {
   });
 
   const approvePaymentApproval = useMutation({
-    mutationFn: ({ id, action }: { id: string; action: 'approve' | 'reject' }) =>
-      eduovaApi.finance.approvePaymentApproval(id, { action }),
+    mutationFn: ({
+      id,
+      action,
+      remark,
+    }: {
+      id: string;
+      action: 'approve' | 'reject';
+      remark: string;
+    }) =>
+      eduovaApi.finance.approvePaymentApproval(id, {
+        action,
+        note: remark,
+        rejection_reason: action === 'reject' ? remark : undefined,
+      }),
     onSuccess: () => {
       toast.success('Approval updated.');
+      setSelectedApproval(null);
+      setApprovalAction(null);
+      setApprovalRemark('');
       invalidateFinance();
     },
     onError: (error: unknown) =>
@@ -1165,176 +1194,225 @@ const FinanceDashboardPage = () => {
         </TabsContent>
 
         <TabsContent value="approvals">
-          <div className="grid gap-6 xl:grid-cols-3">
-            <Card title="Manager queue" description="Manual fee records wait here with the proof of payment.">
-              <div className="space-y-3">
-                {directorQueue.length ? (
-                  directorQueue.map((item) => (
-                    <div key={item.id} className="rounded-2xl border border-slate-200 p-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="font-semibold text-brand-navy">
-                            {item.student_name || 'Student'} · {item.invoice_number || item.invoice_id}
-                          </p>
-                          <p className="mt-1 text-sm text-slate-500">
-                            {String(item.payment_method).replace('_', ' ')} ·{' '}
-                            {formatMoney(
-                              item.currency_code ||
-                                invoiceCurrencyById.get(String(item.invoice_id || '')) ||
-                                primaryInvoiceCurrencyCode,
-                              item.amount
-                            )}
-                          </p>
-                          <p className="mt-1 text-xs text-slate-400">
-                            {item.proof_url || item.proof_reference ? (
-                              <a className="underline" href={item.proof_url || item.proof_reference || '#'} target="_blank" rel="noreferrer">
-                                View proof of payment
-                              </a>
-                            ) : (
-                              item.transaction_ref || 'Awaiting proof of payment'
-                            )}
-                          </p>
-                        </div>
-                        <Badge variant="info">{approvalLabel(item.status)}</Badge>
-                      </div>
-                      <div className="mt-4 flex flex-wrap gap-2">
+          <div className="space-y-4">
+            <p className="text-sm text-slate-500">
+              Manual fee approvals. Turn the flow on in Settings → Finance. Click a row for details, then approve or
+              reject with a remark.
+            </p>
+            {approvals.length ? (
+              <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white">
+                <table className="min-w-full divide-y divide-slate-200 text-sm">
+                  <thead className="bg-slate-50">
+                    <tr>
+                      {['Student', 'Invoice', 'Amount', 'Method', 'Status', 'Updated'].map((label) => (
+                        <th key={label} className="px-4 py-3 text-left font-semibold uppercase text-slate-600">
+                          {label}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {[...directorQueue, ...accountantQueue, ...closedApprovals].map((item) => (
+                      <tr
+                        key={item.id}
+                        className="cursor-pointer hover:bg-slate-50"
+                        onClick={() => {
+                          setSelectedApproval(item);
+                          setApprovalAction(null);
+                          setApprovalRemark('');
+                        }}
+                      >
+                        <td className="px-4 py-3 font-semibold text-brand-navy">{item.student_name || 'Student'}</td>
+                        <td className="px-4 py-3 text-slate-600">{item.invoice_number || item.invoice_id}</td>
+                        <td className="px-4 py-3 text-slate-700">
+                          {formatMoney(
+                            item.currency_code ||
+                              invoiceCurrencyById.get(String(item.invoice_id || '')) ||
+                              primaryInvoiceCurrencyCode,
+                            item.amount
+                          )}
+                        </td>
+                        <td className="px-4 py-3 capitalize text-slate-600">
+                          {String(item.payment_method || '').replace('_', ' ')}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge
+                            variant={
+                              item.status === 'approved'
+                                ? 'success'
+                                : item.status === 'rejected'
+                                  ? 'error'
+                                  : 'info'
+                            }
+                          >
+                            {approvalLabel(item.status)}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 text-slate-500">
+                          {String(
+                            item.accountant_approval?.approved_at ||
+                              item.director_approval?.approved_at ||
+                              item.requested_at ||
+                              ''
+                          ).slice(0, 10) || '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <EmptyState
+                icon={<ShieldAlert className="h-6 w-6" />}
+                title="No approval requests"
+                message="Manual fee records appear here when Settings → Finance has manual approval turned on."
+              />
+            )}
+          </div>
+
+          <Modal
+            open={Boolean(selectedApproval)}
+            onOpenChange={(open) => {
+              if (!open) {
+                setSelectedApproval(null);
+                setApprovalAction(null);
+                setApprovalRemark('');
+              }
+            }}
+            title={
+              selectedApproval
+                ? `${selectedApproval.student_name || 'Student'} · ${selectedApproval.invoice_number || selectedApproval.invoice_id}`
+                : 'Approval'
+            }
+            description="Review the proof of payment, then approve or reject with a remark."
+          >
+            {selectedApproval ? (
+              <div className="space-y-4">
+                <div className="grid gap-3 md:grid-cols-2">
+                  <div className="rounded-2xl bg-slate-50 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Amount</p>
+                    <p className="mt-2 text-lg font-semibold text-brand-navy">
+                      {formatMoney(
+                        selectedApproval.currency_code ||
+                          invoiceCurrencyById.get(String(selectedApproval.invoice_id || '')) ||
+                          primaryInvoiceCurrencyCode,
+                        selectedApproval.amount
+                      )}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-slate-50 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Status</p>
+                    <div className="mt-2">
+                      <Badge variant="info">{approvalLabel(selectedApproval.status)}</Badge>
+                    </div>
+                  </div>
+                </div>
+                <p className="text-sm text-slate-600">
+                  Method: {String(selectedApproval.payment_method || '').replace('_', ' ')}
+                </p>
+                <p className="text-sm text-slate-600">
+                  {selectedApproval.proof_url || selectedApproval.proof_reference ? (
+                    <a
+                      className="underline"
+                      href={selectedApproval.proof_url || selectedApproval.proof_reference || '#'}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      View proof of payment
+                    </a>
+                  ) : (
+                    'No proof uploaded'
+                  )}
+                </p>
+                {selectedApproval.director_approval?.approved_at ? (
+                  <p className="text-sm text-slate-500">
+                    Manager approved on {String(selectedApproval.director_approval.approved_at).slice(0, 10)}
+                    {selectedApproval.director_approval.note
+                      ? ` · ${selectedApproval.director_approval.note}`
+                      : ''}
+                  </p>
+                ) : null}
+                {selectedApproval.rejection_reason ? (
+                  <p className="text-sm text-rose-600">Rejected: {selectedApproval.rejection_reason}</p>
+                ) : null}
+
+                {selectedApproval.status === 'pending_director' ||
+                selectedApproval.status === 'pending_manager' ||
+                selectedApproval.status === 'pending_accountant' ||
+                selectedApproval.status === 'pending_account_officer' ? (
+                  <>
+                    {!approvalAction ? (
+                      <div className="flex flex-wrap gap-2">
                         <Button
-                          size="sm"
-                          onClick={() => approvePaymentApproval.mutate({ id: item.id, action: 'approve' })}
-                          loading={approvePaymentApproval.isPending}
-                          disabled={!canDirectorApprove}
+                          onClick={() => setApprovalAction('approve')}
+                          disabled={
+                            (selectedApproval.status === 'pending_director' ||
+                              selectedApproval.status === 'pending_manager') &&
+                            !canDirectorApprove
+                              ? true
+                              : (selectedApproval.status === 'pending_accountant' ||
+                                    selectedApproval.status === 'pending_account_officer') &&
+                                  (!canAccountantApprove ||
+                                    (Boolean(selectedApproval.director_approval?.approved_by) &&
+                                      String(selectedApproval.director_approval?.approved_by) ===
+                                        String(user?.id || '')))
+                          }
                         >
-                          Approve
+                          {selectedApproval.status === 'pending_account_officer' ||
+                          selectedApproval.status === 'pending_accountant'
+                            ? 'Final Approve'
+                            : 'Approve'}
                         </Button>
                         <Button
-                          size="sm"
                           variant="secondary"
-                          onClick={() => approvePaymentApproval.mutate({ id: item.id, action: 'reject' })}
-                          loading={approvePaymentApproval.isPending}
-                          disabled={!canDirectorApprove}
+                          onClick={() => setApprovalAction('reject')}
+                          disabled={
+                            !(
+                              ((selectedApproval.status === 'pending_director' ||
+                                selectedApproval.status === 'pending_manager') &&
+                                canDirectorApprove) ||
+                              ((selectedApproval.status === 'pending_accountant' ||
+                                selectedApproval.status === 'pending_account_officer') &&
+                                canAccountantApprove)
+                            )
+                          }
                         >
                           Reject
                         </Button>
                       </div>
-                    </div>
-                  ))
-                ) : (
-                  <EmptyState
-                    icon={<ShieldAlert className="h-6 w-6" />}
-                    title="No director approvals pending"
-                    message="New manual payment requests will land here before they move to the accountant."
-                  />
-                )}
-              </div>
-            </Card>
-
-            <Card title="Account officer queue" description="The account officer approves before the payment is applied to the invoice.">
-              <div className="space-y-3">
-                {accountantQueue.length ? (
-                  accountantQueue.map((item) => {
-                    const isSameApprover =
-                      Boolean(item.director_approval?.approved_by) &&
-                      String(item.director_approval?.approved_by) === String(user?.id || '');
-                    return (
-                      <div key={item.id} className="rounded-2xl border border-slate-200 p-4">
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <p className="font-semibold text-brand-navy">
-                              {item.student_name || 'Student'} · {item.invoice_number || item.invoice_id}
-                            </p>
-                            <p className="mt-1 text-sm text-slate-500">
-                              {String(item.payment_method).replace('_', ' ')} ·{' '}
-                              {formatMoney(
-                                item.currency_code ||
-                                  invoiceCurrencyById.get(String(item.invoice_id || '')) ||
-                                  primaryInvoiceCurrencyCode,
-                                item.amount
-                              )}
-                            </p>
-                            <p className="mt-1 text-xs text-slate-400">
-                              Director approved on {String(item.director_approval?.approved_at || '').slice(0, 10) || '—'}
-                            </p>
-                            {isSameApprover ? (
-                              <p className="mt-2 text-xs font-medium text-amber-700">
-                                Final approval must be completed by a different user with accountant approval access.
-                              </p>
-                            ) : null}
-                          </div>
-                          <Badge variant="info">{approvalLabel(item.status)}</Badge>
-                        </div>
-                        <div className="mt-4 flex flex-wrap gap-2">
+                    ) : (
+                      <div className="space-y-3">
+                        <Input
+                          label="Remark"
+                          value={approvalRemark}
+                          onChange={(event) => setApprovalRemark(event.target.value)}
+                          placeholder="Required remark for this decision"
+                        />
+                        <div className="flex flex-wrap gap-2">
                           <Button
-                            size="sm"
-                            onClick={() => approvePaymentApproval.mutate({ id: item.id, action: 'approve' })}
                             loading={approvePaymentApproval.isPending}
-                            disabled={!canAccountantApprove || isSameApprover}
+                            disabled={!approvalRemark.trim()}
+                            onClick={() =>
+                              approvePaymentApproval.mutate({
+                                id: selectedApproval.id,
+                                action: approvalAction,
+                                remark: approvalRemark.trim(),
+                              })
+                            }
                           >
-                            Final Approve
+                            Confirm {approvalAction}
                           </Button>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => approvePaymentApproval.mutate({ id: item.id, action: 'reject' })}
-                            loading={approvePaymentApproval.isPending}
-                            disabled={!canAccountantApprove || isSameApprover}
-                          >
-                            Reject
+                          <Button variant="ghost" onClick={() => setApprovalAction(null)}>
+                            Cancel
                           </Button>
                         </div>
                       </div>
-                    );
-                  })
-                ) : (
-                  <EmptyState
-                    icon={<BadgeCheck className="h-6 w-6" />}
-                    title="No accountant approvals pending"
-                    message="Director-approved requests will appear here for final posting."
-                  />
-                )}
+                    )}
+                  </>
+                ) : null}
               </div>
-            </Card>
-
-            <Card title="Closed Requests" description="Approved and rejected manual payment requests.">
-              <div className="space-y-3">
-                {closedApprovals.length ? (
-                  closedApprovals.slice(0, 8).map((item) => (
-                    <div key={item.id} className="rounded-2xl border border-slate-200 p-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="font-semibold text-brand-navy">
-                            {item.student_name || 'Student'} · {item.invoice_number || item.invoice_id}
-                          </p>
-                          <p className="mt-1 text-sm text-slate-500">
-                            {formatMoney(
-                              item.currency_code ||
-                                invoiceCurrencyById.get(String(item.invoice_id || '')) ||
-                                primaryInvoiceCurrencyCode,
-                              item.amount
-                            )}{' '}
-                            · {String(item.payment_method).replace('_', ' ')}
-                          </p>
-                          <p className="mt-1 text-xs text-slate-400">
-                            {item.posted_payment?.receipt_number
-                              ? `Receipt ${item.posted_payment.receipt_number}`
-                              : item.rejection_reason || 'Closed'}
-                          </p>
-                        </div>
-                        <Badge variant={item.status === 'approved' ? 'active' : 'inactive'}>
-                          {approvalLabel(item.status)}
-                        </Badge>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <EmptyState
-                    icon={<ReceiptText className="h-6 w-6" />}
-                    title="No approval history yet"
-                    message="Approved and rejected requests will build an audit trail here."
-                  />
-                )}
-              </div>
-            </Card>
-          </div>
+            ) : null}
+          </Modal>
         </TabsContent>
 
         <TabsContent value="channels">
@@ -1957,23 +2035,18 @@ const FinanceDashboardPage = () => {
             label="Transaction Reference (optional)"
             {...paymentForm.register('transactionRef')}
           />
-          <div className="md:col-span-2 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-            <label className="flex items-start gap-3 text-sm text-slate-700">
-              <input type="checkbox" className="mt-0.5" {...paymentForm.register('requiresApproval')} />
-              <span>
-                Use manual approval flow.
-                <span className="mt-1 block text-xs text-slate-500">
-                  The manager checks the proof of payment, then the account officer approves it onto the student invoice.
-                </span>
-              </span>
-            </label>
-          </div>
-          {paymentForm.watch('requiresApproval') ? (
-            <div className="md:col-span-2">
-              <Input
-                label="Proof Reference"
-                error={paymentForm.formState.errors.proofReference?.message}
-                {...paymentForm.register('proofReference')}
+          {financeSettingsQuery.data?.manual_approval_required ? (
+            <div className="md:col-span-2 space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <p className="text-sm text-slate-700">
+                Manual approval is on in Settings → Finance. Upload proof of payment to send this through the manager
+                and account officer.
+              </p>
+              <MediaUploadField
+                label="Proof of payment"
+                folder="finance-proofs"
+                accept="image/*,.pdf"
+                value={proofUrl}
+                onUploaded={(file) => setProofUrl(file?.url || '')}
               />
             </div>
           ) : null}

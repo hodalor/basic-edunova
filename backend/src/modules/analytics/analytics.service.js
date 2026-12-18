@@ -401,6 +401,11 @@ const emptyOverview = () => ({
 
 const getOverview = async ({ institutionId, params = {} }) => {
   try {
+    await require('../attendance/attendance.service').hydrateAttendance(institutionId);
+  } catch (_error) {
+    // Attendance hydrate is optional for dashboard totals.
+  }
+  try {
     return await getOrCache({
       institutionId,
       endpoint: 'overview',

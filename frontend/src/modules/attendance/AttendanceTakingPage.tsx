@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 
 import { eduovaApi } from '../../api/eduovaApi';
@@ -32,6 +33,7 @@ interface AcademicStructureResponse {
 }
 
 const AttendanceTakingPage = () => {
+  const queryClient = useQueryClient();
   const institution = useAuthStore((state) => state.institution);
   const tenantContext = useAuthStore((state) => state.tenantContext);
   const activeInstitution = tenantContext || institution;
@@ -39,9 +41,10 @@ const AttendanceTakingPage = () => {
   const allowedLevels = getInstitutionLevels(activeInstitution);
   const [sessionType, setSessionType] = useState('Morning');
   const [groupId, setGroupId] = useState('');
-  const { data, isLoading } = useQuery({
-    queryKey: ['attendance-taking'],
-    queryFn: eduovaApi.attendance.taking,
+  const { data, isLoading, refetch } = useQuery({
+    queryKey: ['attendance-taking', activeInstitutionId, groupId],
+    queryFn: () => eduovaApi.attendance.taking(groupId ? { group_id: groupId } : undefined),
+    enabled: Boolean(activeInstitutionId),
   });
   const { data: structure, isLoading: structureLoading } = useQuery<AcademicStructureResponse>({
     queryKey: ['academic-structure', 'attendance-taking', activeInstitutionId],
@@ -57,16 +60,35 @@ const AttendanceTakingPage = () => {
   const selectedGroup = groups.find((group: AcademicGroup) => group.id === groupId) || null;
 
   useEffect(() => {
-    if (data && rows.length === 0) {
-      setRows(data as AttendanceRow[]);
-    }
-  }, [data, rows.length]);
+    setRows((data || []) as AttendanceRow[]);
+  }, [data]);
 
   useEffect(() => {
     if (!groupId && groups[0]?.id) {
       setGroupId(groups[0].id);
     }
   }, [groupId, groups]);
+
+  const submitAttendance = useMutation({
+    mutationFn: () =>
+      eduovaApi.attendance.submitSession({
+        group_id: groupId || undefined,
+        session_type: sessionType,
+        date: new Date().toISOString().slice(0, 10),
+        marks: rows.map((row) => ({
+          student_id: row.id,
+          student_name: row.student,
+          status: row.status,
+        })),
+      }),
+    onSuccess: async () => {
+      toast.success('Attendance submitted.');
+      await queryClient.invalidateQueries({ queryKey: ['attendance-report'] });
+      await queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] });
+      await refetch();
+    },
+    onError: () => toast.error('Unable to submit attendance for this session.'),
+  });
 
   if (isLoading || structureLoading) {
     return <PageLoader />;
@@ -116,41 +138,51 @@ const AttendanceTakingPage = () => {
 
       <Card title="Student List" description="Toggle each student to the appropriate attendance status.">
         <div className="space-y-4">
-          {rows.map((row) => (
-            <div
-              key={row.id}
-              className="flex flex-col gap-3 rounded-3xl border border-slate-200 p-4 md:flex-row md:items-center md:justify-between"
-            >
-              <div>
-                <p className="font-semibold text-brand-navy">{row.student}</p>
-                <p className="text-sm text-slate-500">
-                  {selectedGroup?.name || 'Unassigned group'} · {sessionType} session
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {statuses.map((status) => (
-                  <Button
-                    key={status}
-                    size="sm"
-                    variant={row.status === status ? 'primary' : 'secondary'}
-                    onClick={() =>
-                      setRows((current) =>
-                        current.map((item) =>
-                          item.id === row.id ? { ...item, status } : item
+          {rows.length ? (
+            rows.map((row) => (
+              <div
+                key={row.id}
+                className="flex flex-col gap-3 rounded-3xl border border-slate-200 p-4 md:flex-row md:items-center md:justify-between"
+              >
+                <div>
+                  <p className="font-semibold text-brand-navy">{row.student}</p>
+                  <p className="text-sm text-slate-500">
+                    {selectedGroup?.name || 'Unassigned group'} · {sessionType} session
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {statuses.map((status) => (
+                    <Button
+                      key={status}
+                      size="sm"
+                      variant={row.status === status ? 'primary' : 'secondary'}
+                      onClick={() =>
+                        setRows((current) =>
+                          current.map((item) => (item.id === row.id ? { ...item, status } : item))
                         )
-                      )
-                    }
-                  >
-                    {status}
-                  </Button>
-                ))}
+                      }
+                    >
+                      {status}
+                    </Button>
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+            ))
+          ) : (
+            <p className="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
+              No students in this class yet.
+            </p>
+          )}
         </div>
       </Card>
 
-      <Button>Submit Attendance</Button>
+      <Button
+        onClick={() => submitAttendance.mutate()}
+        loading={submitAttendance.isPending}
+        disabled={!rows.length}
+      >
+        Submit Attendance
+      </Button>
     </div>
   );
 };

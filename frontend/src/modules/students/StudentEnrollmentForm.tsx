@@ -41,6 +41,8 @@ const enrollmentSchema = z
     temporaryPassword: z.string().min(8, 'Password must be at least 8 characters'),
     guardianName: z.string().min(3, 'Guardian name is required'),
     guardianPhone: z.string().min(6, 'Guardian phone is required'),
+    guardianEmail: z.string().email('Enter a valid email').optional().or(z.literal('')),
+    guardianPassword: z.string().optional(),
     sponsorType: z.string().min(1, 'Sponsor type is required'),
     sponsorName: z.string().min(2, 'Sponsor name is required'),
     parentLink: z.string().optional(),
@@ -208,6 +210,8 @@ const defaultValues: EnrollmentValues = {
   temporaryPassword: '',
   guardianName: '',
   guardianPhone: '',
+  guardianEmail: '',
+  guardianPassword: '',
   sponsorType: 'self',
   sponsorName: '',
   parentLink: '',
@@ -532,6 +536,8 @@ const StudentEnrollmentForm = () => {
           temporary_password: payload.temporaryPassword,
           guardian_name: payload.guardianName,
           guardian_phone: payload.guardianPhone,
+          guardian_email: payload.guardianEmail || undefined,
+          guardian_password: payload.guardianPassword || undefined,
           parent_link: payload.parentLink || undefined,
           medical_notes: payload.medicalNotes || undefined,
           dietary_restrictions: payload.dietaryRestrictions || undefined,
@@ -760,6 +766,17 @@ const StudentEnrollmentForm = () => {
                 label="Guardian Phone"
                 error={errors.guardianPhone?.message}
                 {...register('guardianPhone')}
+              />
+              <Input
+                label="Guardian Email (optional)"
+                type="email"
+                {...register('guardianEmail')}
+              />
+              <Input
+                label="Guardian Login Password"
+                type="password"
+                helperText="Creates a parent login if you do not link an existing parent. Default is the student temporary password if left blank."
+                {...register('guardianPassword')}
               />
               <Select label="Sponsor Type" error={errors.sponsorType?.message} {...register('sponsorType')}>
                 {sponsorTypeOptions.map((item) => (

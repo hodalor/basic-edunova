@@ -623,6 +623,18 @@ const verifyPickup = async ({ institutionId, payload, userId, ip }) => {
 
 const listAssessments = async ({ institutionId }) => {
   store.daycare.assessments = store.daycare.assessments || [];
+  try {
+    const { readSchoolSettings } = require('../../shared/services/mongo-directory');
+    const settings = (await readSchoolSettings(institutionId)) || {};
+    const saved = settings.daycare?.assessments || [];
+    saved.forEach((item) => {
+      if (!store.daycare.assessments.some((current) => current.id === item.id)) {
+        store.daycare.assessments.push(item);
+      }
+    });
+  } catch (_error) {
+    // Keep in-memory assessments if Mongo is unavailable.
+  }
   return store.daycare.assessments.filter((item) => item.institution_id === institutionId);
 };
 
@@ -649,6 +661,17 @@ const saveAssessment = async ({ institutionId, payload, userId }) => {
     created_at: new Date().toISOString(),
   };
   store.daycare.assessments.unshift(record);
+  try {
+    const { readSchoolSettings, writeSchoolSettings } = require('../../shared/services/mongo-directory');
+    const settings = (await readSchoolSettings(institutionId)) || {};
+    settings.daycare = settings.daycare || {};
+    settings.daycare.assessments = store.daycare.assessments.filter(
+      (item) => item.institution_id === institutionId
+    );
+    await writeSchoolSettings(institutionId, settings);
+  } catch (_error) {
+    // Assessment remains in memory if Mongo write fails.
+  }
   return record;
 };
 
