@@ -1,8 +1,8 @@
-# Deploy the React app from the repository root.
-# In Netlify, set REACT_APP_API_URL to the Render API, for example:
-# https://eduova-api.onrender.com/api
-# Set REACT_APP_SOCKET_URL to the Render origin without /api, for example:
-# https://eduova-api.onrender.com
+# Netlify builds the React app. The API runs separately on Cloud Run.
+# In Netlify, set REACT_APP_API_URL to the Cloud Run URL plus /api, for example:
+# https://eduova-api-xxxxx.a.run.app/api
+# Set REACT_APP_SOCKET_URL to the Cloud Run origin without /api, for example:
+# https://eduova-api-xxxxx.a.run.app
 [build]
   base = "frontend"
   command = "npm ci && npm run build"

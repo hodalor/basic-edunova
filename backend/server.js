@@ -51,7 +51,7 @@ const startServer = async () => {
     }
     communicationService.registerEventSubscribers();
 
-    server.listen(env.PORT, () => {
+    server.listen(env.PORT, '0.0.0.0', () => {
       logger.info(`EDUOVA backend listening on port ${env.PORT}`);
     });
   } catch (error) {

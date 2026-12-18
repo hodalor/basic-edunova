@@ -1,4 +1,5 @@
-FROM node:20-alpine AS builder
+# Netlify builds the site from netlify.toml. This image is only for a local container.
+FROM node:20-bookworm-slim AS builder
 
 WORKDIR /app
 
