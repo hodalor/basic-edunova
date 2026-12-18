@@ -9,7 +9,7 @@ import PageHeader from '../shared/PageHeader';
 const PlatformAnalyticsPage = () => {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['super-admin', 'analytics'],
-    queryFn: eduovaApi.superAdmin.analytics,
+    queryFn: () => eduovaApi.superAdmin.analytics(),
   });
 
   if (isLoading) {

@@ -62,11 +62,11 @@ const ResultsEntryPage = () => {
 
   const assessmentsQuery = useQuery({
     queryKey: ['academics-assessments'],
-    queryFn: eduovaApi.academics.assessments,
+    queryFn: () => eduovaApi.academics.assessments(),
   });
   const studentsQuery = useQuery({
     queryKey: ['academics-results-students'],
-    queryFn: eduovaApi.students.list,
+    queryFn: () => eduovaApi.students.list(),
   });
   const gradeScalesQuery = useQuery({
     queryKey: ['academic-grade-scales'],

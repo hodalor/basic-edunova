@@ -49,15 +49,15 @@ const TeacherWorkspacePage = () => {
     institutionLevels.length === 1 && institutionLevels[0] === 'TR';
   const { data: assessments = [], isLoading: loadingAssessments } = useQuery<AssessmentRow[]>({
     queryKey: ['teacher-assessments'],
-    queryFn: eduovaApi.academics.assessments,
+    queryFn: () => eduovaApi.academics.assessments(),
   });
   const { data: attendance = [], isLoading: loadingAttendance } = useQuery<AttendanceRow[]>({
     queryKey: ['teacher-attendance-report'],
-    queryFn: eduovaApi.attendance.report,
+    queryFn: () => eduovaApi.attendance.report(),
   });
   const { data: timetable = [], isLoading: loadingTimetable } = useQuery<TimetableRow[]>({
     queryKey: ['teacher-timetable-grid'],
-    queryFn: eduovaApi.timetable.grid,
+    queryFn: () => eduovaApi.timetable.grid(),
   });
 
   const stats = useMemo(() => {

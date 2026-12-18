@@ -86,7 +86,7 @@ const UserManagementPage = () => {
   const [confirmDeleteUser, setConfirmDeleteUser] = useState<ManagedUserRow | null>(null);
   const { data, isLoading } = useQuery({
     queryKey: ['user-management-users'],
-    queryFn: eduovaApi.users.list,
+    queryFn: () => eduovaApi.users.list(),
   });
   const users = (data || []) as ManagedUserRow[];
 

@@ -49,7 +49,7 @@ const FinanceAnalyticsPage = () => {
   const [to, setTo] = useState('2026-06-30');
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['analytics-finance', from, to],
-    queryFn: eduovaApi.analytics.getFinance,
+    queryFn: () => eduovaApi.analytics.getFinance(),
   });
   const revenueByMonth = useMemo<RevenuePoint[]>(
     () => ((data?.revenueByMonth || []) as Array<Record<string, unknown>>).map((item) => ({

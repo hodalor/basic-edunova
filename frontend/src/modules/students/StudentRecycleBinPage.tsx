@@ -62,7 +62,7 @@ const StudentRecycleBinPage = () => {
 
   const { data, isLoading } = useQuery<DeletedStudentRow[]>({
     queryKey: ['students-deleted', activeInstitutionId],
-    queryFn: eduovaApi.students.deleted,
+    queryFn: () => eduovaApi.students.deleted(),
     enabled: Boolean(activeInstitutionId),
   });
 

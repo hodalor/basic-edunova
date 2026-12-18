@@ -69,7 +69,7 @@ const AttendanceReportPage = () => {
   });
   const { data: structure, isLoading: structureLoading } = useQuery<AcademicStructureResponse>({
     queryKey: ['academic-structure', 'attendance-report', activeInstitutionId],
-    queryFn: eduovaApi.academics.structure,
+    queryFn: () => eduovaApi.academics.structure(),
     enabled: Boolean(activeInstitutionId),
   });
 

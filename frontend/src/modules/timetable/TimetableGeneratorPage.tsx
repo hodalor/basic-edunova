@@ -84,7 +84,7 @@ const TimetableGeneratorPage = () => {
 
   const { data, isLoading } = useQuery<AcademicStructureResponse>({
     queryKey: ['academic-structure', 'timetable-generator', activeInstitutionId],
-    queryFn: eduovaApi.academics.structure,
+    queryFn: () => eduovaApi.academics.structure(),
     enabled: Boolean(activeInstitutionId),
   });
   const teachersQuery = useQuery<TeacherUser[]>({
@@ -94,7 +94,7 @@ const TimetableGeneratorPage = () => {
   });
   const assignmentsQuery = useQuery<AssignmentRow[]>({
     queryKey: ['timetable-assignments', activeInstitutionId],
-    queryFn: eduovaApi.timetable.assignments,
+    queryFn: () => eduovaApi.timetable.assignments(),
     enabled: Boolean(activeInstitutionId),
   });
 
@@ -104,14 +104,13 @@ const TimetableGeneratorPage = () => {
       !allowedLevels.length || allowedLevels.includes(group.level_code as EducationLevelCode)
   );
   const selectedGroup = groups.find((group: AcademicGroup) => group.id === groupId) || null;
-  const teachers: TeacherUser[] = teachersQuery.data || [];
-  const assignments: AssignmentRow[] = assignmentsQuery.data || [];
-  const offerings = useMemo(
-    () =>
-      ((data?.offerings || []) as AcademicOffering[]).filter(
-        (item: AcademicOffering) => !groupId || item.group_id === groupId
-      ),
-    [data?.offerings, groupId]
+  const teachers = useMemo<TeacherUser[]>(
+    () => teachersQuery.data || [],
+    [teachersQuery.data]
+  );
+  const assignments = useMemo<AssignmentRow[]>(
+    () => assignmentsQuery.data || [],
+    [assignmentsQuery.data]
   );
 
   useEffect(() => {

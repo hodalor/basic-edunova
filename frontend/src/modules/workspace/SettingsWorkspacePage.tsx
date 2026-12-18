@@ -73,7 +73,7 @@ const SettingsWorkspacePage = () => {
 
   const financeQuery = useQuery<FinanceSettings>({
     queryKey: ['finance-settings', activeInstitutionId],
-    queryFn: eduovaApi.finance.settings,
+    queryFn: () => eduovaApi.finance.settings(),
     enabled: Boolean(activeInstitutionId),
   });
   const financeSettings = financeQuery.data || fallbackFinanceSettings;
@@ -92,7 +92,7 @@ const SettingsWorkspacePage = () => {
   const [passMark, setPassMark] = useState('50');
   const identityQuery = useQuery<{ prefix: string; next: number; pass_mark: number }>({
     queryKey: ['school-identity', activeInstitutionId],
-    queryFn: eduovaApi.finance.identity,
+    queryFn: () => eduovaApi.finance.identity(),
     enabled: Boolean(activeInstitutionId),
   });
 

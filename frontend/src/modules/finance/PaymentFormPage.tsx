@@ -45,7 +45,7 @@ const PaymentFormPage = () => {
   const handlePrint = useReactToPrint({ contentRef: receiptRef, documentTitle: 'eduova-receipt' });
   const { data, isLoading } = useQuery({
     queryKey: ['finance-payment-invoices'],
-    queryFn: eduovaApi.finance.invoices,
+    queryFn: () => eduovaApi.finance.invoices(),
   });
 
   const {

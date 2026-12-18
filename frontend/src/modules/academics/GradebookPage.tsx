@@ -39,7 +39,7 @@ const GradebookPage = () => {
     institutionLevels.length === 1 && institutionLevels[0] === 'TR';
   const { data, isLoading } = useQuery({
     queryKey: ['academics-gradebook'],
-    queryFn: eduovaApi.academics.gradebook,
+    queryFn: () => eduovaApi.academics.gradebook(),
   });
 
   const rows = (data || []) as GradebookRow[];

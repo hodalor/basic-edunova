@@ -42,7 +42,7 @@ interface FeeStructureRow {
 const FeeStructurePage = () => {
   const { data, isLoading } = useQuery({
     queryKey: ['finance-fee-structures'],
-    queryFn: eduovaApi.finance.feeStructures,
+    queryFn: () => eduovaApi.finance.feeStructures(),
   });
 
   const { register, control, handleSubmit } = useForm<FeeStructureValues>({

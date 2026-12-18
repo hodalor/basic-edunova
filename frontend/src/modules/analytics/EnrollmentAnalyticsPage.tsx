@@ -52,7 +52,7 @@ const EnrollmentAnalyticsPage = () => {
   const [to, setTo] = useState('2026-06-30');
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['analytics-enrollment', from, to],
-    queryFn: eduovaApi.analytics.getEnrollment,
+    queryFn: () => eduovaApi.analytics.getEnrollment(),
   });
 
   if (isLoading) {

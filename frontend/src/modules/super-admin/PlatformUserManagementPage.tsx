@@ -46,7 +46,7 @@ const PlatformUserManagementPage = () => {
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: ['super-admin', 'users'],
-    queryFn: eduovaApi.superAdmin.users,
+    queryFn: () => eduovaApi.superAdmin.users(),
   });
 
   const createUser = useMutation({

@@ -37,7 +37,7 @@ const InstitutionListPage = () => {
   const tenantContext = useAuthStore((state) => state.tenantContext);
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['super-admin', 'institutions'],
-    queryFn: eduovaApi.superAdmin.institutions,
+    queryFn: () => eduovaApi.superAdmin.institutions(),
     refetchOnMount: 'always',
   });
 

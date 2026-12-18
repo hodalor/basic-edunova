@@ -52,7 +52,7 @@ const AcademicsAnalyticsPage = () => {
   const [to, setTo] = useState('2026-06-30');
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['analytics-academics', from, to],
-    queryFn: eduovaApi.analytics.getAcademics,
+    queryFn: () => eduovaApi.analytics.getAcademics(),
   });
 
   if (isLoading) {

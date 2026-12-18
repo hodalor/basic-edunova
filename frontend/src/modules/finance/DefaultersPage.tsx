@@ -29,7 +29,7 @@ const DefaultersPage = () => {
     institutionLevels.length === 1 && institutionLevels[0] === 'TR';
   const { data, isLoading } = useQuery({
     queryKey: ['finance-defaulters'],
-    queryFn: eduovaApi.finance.defaulters,
+    queryFn: () => eduovaApi.finance.defaulters(),
   });
 
   const rows = (data || []) as DefaulterRow[];

@@ -74,7 +74,7 @@ const DashboardPage = () => {
     institutionLevels.length === 1 && institutionLevels[0] === 'TR';
   const { data, isLoading } = useQuery({
     queryKey: ['dashboard-overview', institution?.id],
-    queryFn: eduovaApi.analytics.getOverview,
+    queryFn: () => eduovaApi.analytics.getOverview(),
     enabled: Boolean(institution?.id),
   });
   const recentPayments = (data?.recentPayments as RecentPaymentRow[] | undefined) || [];

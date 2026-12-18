@@ -53,7 +53,7 @@ const AttendanceAnalyticsPage = () => {
   const [to, setTo] = useState('2026-06-30');
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['analytics-attendance', from, to],
-    queryFn: eduovaApi.analytics.getAttendance,
+    queryFn: () => eduovaApi.analytics.getAttendance(),
   });
 
   if (isLoading) {

@@ -34,7 +34,7 @@ const InvoicesPage = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const { data, isLoading } = useQuery({
     queryKey: ['finance-invoices'],
-    queryFn: eduovaApi.finance.invoices,
+    queryFn: () => eduovaApi.finance.invoices(),
   });
 
   const rows = useMemo(() => {

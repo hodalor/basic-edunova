@@ -263,7 +263,7 @@ const DaycareManagementPage = () => {
 
   const { data, isLoading } = useQuery<DaycareOverview>({
     queryKey: ['daycare-overview'],
-    queryFn: eduovaApi.daycare.overview,
+    queryFn: () => eduovaApi.daycare.overview(),
   });
 
   const refresh = () => {

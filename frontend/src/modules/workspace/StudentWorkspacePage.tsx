@@ -46,19 +46,19 @@ const StudentWorkspacePage = () => {
     institutionLevels.length === 1 && institutionLevels[0] === 'TR';
   const { data: reportCards = [], isLoading: loadingReports } = useQuery<ReportCardRow[]>({
     queryKey: ['student-report-cards'],
-    queryFn: eduovaApi.academics.reportCards,
+    queryFn: () => eduovaApi.academics.reportCards(),
   });
   const { data: attendance = [], isLoading: loadingAttendance } = useQuery<AttendanceRow[]>({
     queryKey: ['student-attendance-report'],
-    queryFn: eduovaApi.attendance.report,
+    queryFn: () => eduovaApi.attendance.report(),
   });
   const { data: timetable = [], isLoading: loadingTimetable } = useQuery<TimetableRow[]>({
     queryKey: ['student-timetable-grid'],
-    queryFn: eduovaApi.timetable.grid,
+    queryFn: () => eduovaApi.timetable.grid(),
   });
   const { data: invoices = [], isLoading: loadingInvoices } = useQuery<InvoiceRow[]>({
     queryKey: ['student-finance-invoices'],
-    queryFn: eduovaApi.finance.invoices,
+    queryFn: () => eduovaApi.finance.invoices(),
   });
 
   const stats = useMemo(() => {

@@ -197,7 +197,7 @@ const DaycareAssessmentSheet = () => {
   const [scores, setScores] = useState<Record<string, ScoreRow>>(emptyScores);
   const assessmentsQuery = useQuery({
     queryKey: ['daycare-assessments'],
-    queryFn: eduovaApi.daycare.assessments,
+    queryFn: () => eduovaApi.daycare.assessments(),
   });
   const saved = (assessmentsQuery.data || []) as SavedAssessment[];
 

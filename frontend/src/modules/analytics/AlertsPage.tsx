@@ -26,7 +26,7 @@ const AlertsPage = () => {
   const [to, setTo] = useState('2026-06-30');
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['analytics-alerts', from, to],
-    queryFn: eduovaApi.analytics.getAlerts,
+    queryFn: () => eduovaApi.analytics.getAlerts(),
   });
 
   if (isLoading) {

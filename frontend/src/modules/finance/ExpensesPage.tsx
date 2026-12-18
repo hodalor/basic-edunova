@@ -28,7 +28,7 @@ const ExpensesPage = () => {
   const [to, setTo] = useState('2026-06-30');
   const { data, isLoading } = useQuery({
     queryKey: ['finance-expenses'],
-    queryFn: eduovaApi.finance.expenses,
+    queryFn: () => eduovaApi.finance.expenses(),
   });
 
   const rows = useMemo(() => {

@@ -250,12 +250,12 @@ const StudentEnrollmentForm = () => {
   const createStudent = useCreateStudent();
   const { data: structure, isLoading: structureLoading } = useQuery<AcademicStructureResponse>({
     queryKey: ['academic-structure', 'enrollment', activeInstitutionId],
-    queryFn: eduovaApi.academics.structure,
+    queryFn: () => eduovaApi.academics.structure(),
     enabled: Boolean(activeInstitutionId),
   });
   const { data: tertiaryOverview, isLoading: tertiaryLoading } = useQuery<TertiaryOverview>({
     queryKey: ['tertiary-overview', 'enrollment', activeInstitutionId],
-    queryFn: eduovaApi.tertiary.overview,
+    queryFn: () => eduovaApi.tertiary.overview(),
     enabled: Boolean(activeInstitutionId && isTertiaryInstitution(activeInstitution)),
   });
 

@@ -62,7 +62,7 @@ const TimetableViewPage = () => {
 
   const { data: structure, isLoading: structureLoading } = useQuery<AcademicStructureResponse>({
     queryKey: ['academic-structure', 'timetable-view', activeInstitutionId],
-    queryFn: eduovaApi.academics.structure,
+    queryFn: () => eduovaApi.academics.structure(),
     enabled: Boolean(activeInstitutionId),
   });
   const teachersQuery = useQuery<TeacherUser[]>({
@@ -86,7 +86,10 @@ const TimetableViewPage = () => {
       !allowedLevels.length || allowedLevels.includes(group.level_code as EducationLevelCode)
   );
   const selectedGroup = groups.find((group: AcademicGroup) => group.id === groupId) || null;
-  const teachers: TeacherUser[] = teachersQuery.data || [];
+  const teachers = useMemo<TeacherUser[]>(
+    () => teachersQuery.data || [],
+    [teachersQuery.data]
+  );
   const entries = useMemo(() => (data || []) as TimetableEntry[], [data]);
 
   useEffect(() => {

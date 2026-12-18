@@ -142,7 +142,7 @@ const StudentsListPage = () => {
 
   const invoicesQuery = useQuery({
     queryKey: ['student-invoices', activeInstitutionId],
-    queryFn: eduovaApi.finance.invoices,
+    queryFn: () => eduovaApi.finance.invoices(),
     enabled: canRecordFees && Boolean(recordStudent),
   });
 

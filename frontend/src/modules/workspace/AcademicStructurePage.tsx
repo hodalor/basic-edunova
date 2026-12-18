@@ -362,7 +362,7 @@ const AcademicStructurePage = () => {
 
   const { data, isLoading } = useQuery<StructureResponse>({
     queryKey: ['academic-structure', activeInstitutionId],
-    queryFn: eduovaApi.academics.structure,
+    queryFn: () => eduovaApi.academics.structure(),
     enabled: Boolean(activeInstitutionId),
   });
   const gradeScalesQuery = useQuery<GradeScaleDefinition[]>({
@@ -372,12 +372,12 @@ const AcademicStructurePage = () => {
   });
   const { data: tertiaryOverview } = useQuery<TertiaryOverview>({
     queryKey: ['tertiary-overview', 'academic-structure', activeInstitutionId],
-    queryFn: eduovaApi.tertiary.overview,
+    queryFn: () => eduovaApi.tertiary.overview(),
     enabled: Boolean(activeInstitutionId && allowedLevels.includes('TR')),
   });
   const { data: financeSettings } = useQuery<FinanceSettings>({
     queryKey: ['finance-settings', activeInstitutionId],
-    queryFn: eduovaApi.finance.settings,
+    queryFn: () => eduovaApi.finance.settings(),
     enabled: Boolean(activeInstitutionId),
   });
   const levelOptions = useMemo(

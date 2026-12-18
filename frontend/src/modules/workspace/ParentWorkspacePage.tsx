@@ -41,11 +41,11 @@ const ParentWorkspacePage = () => {
   });
   const { data: attendance = [], isLoading: loadingAttendance } = useQuery<AttendanceRow[]>({
     queryKey: ['parent-attendance-report'],
-    queryFn: eduovaApi.attendance.report,
+    queryFn: () => eduovaApi.attendance.report(),
   });
   const { data: invoices = [], isLoading: loadingInvoices } = useQuery<InvoiceRow[]>({
     queryKey: ['parent-invoices'],
-    queryFn: eduovaApi.finance.invoices,
+    queryFn: () => eduovaApi.finance.invoices(),
   });
 
   if (loadingStudent || loadingAttendance || loadingInvoices) {
