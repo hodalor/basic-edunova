@@ -1,6 +1,6 @@
 # Cloud Run's GitHub trigger builds from the repository root.
 # The API source lives in backend/.
-FROM node:20-bookworm-slim
+FROM node:24.14.1-bookworm-slim
 
 WORKDIR /app
 

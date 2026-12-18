@@ -1,7 +1,7 @@
 # Cloud Run image. Set secrets as Cloud Run environment variables, not in this image.
 # Required at runtime: MONGODB_URI, JWT_SECRET, JWT_REFRESH_SECRET, FRONTEND_URL,
 # SMTP_HOST, SMTP_USER, SMTP_PASS, TWILIO_SID, TWILIO_TOKEN, TWILIO_PHONE, MOBILE_API_KEY.
-FROM node:20-bookworm-slim
+FROM node:24.14.1-bookworm-slim
 
 WORKDIR /app
 
