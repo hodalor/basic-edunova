@@ -1390,9 +1390,20 @@ const StudentDetailPage = () => {
               title="Incident History"
               data={data.discipline}
               columns={[
-                { header: 'Category', accessorKey: 'category' },
-                { header: 'Points', accessorKey: 'points' },
-                { header: 'Date', accessorKey: 'date' },
+                {
+                  header: 'Incident',
+                  cell: ({ row }) => (
+                    <div>
+                      <p className="font-medium text-brand-navy">{row.original.title || row.original.category}</p>
+                      <p className="text-xs text-slate-500">{row.original.category}</p>
+                    </div>
+                  ),
+                },
+                { header: 'Severity', accessorKey: 'severity' },
+                {
+                  header: 'Date',
+                  cell: ({ row }) => String(row.original.created_at || row.original.date || '').slice(0, 10) || '—',
+                },
                 { header: 'Status', accessorKey: 'status' },
               ]}
             />

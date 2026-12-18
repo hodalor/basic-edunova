@@ -2,12 +2,21 @@ const plans = {
   starter: {
     key: 'starter',
     max_students: 200,
-    modules: ['admissions', 'finance', 'academics', 'attendance'],
+    modules: ['admissions', 'finance', 'academics', 'attendance', 'timetable', 'discipline', 'transport'],
   },
   growth: {
     key: 'growth',
     max_students: 1000,
-    modules: ['admissions', 'finance', 'academics', 'attendance', 'transport', 'hostel', 'timetable'],
+    modules: [
+      'admissions',
+      'finance',
+      'academics',
+      'attendance',
+      'transport',
+      'hostel',
+      'timetable',
+      'discipline',
+    ],
   },
   enterprise: {
     key: 'enterprise',

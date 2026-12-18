@@ -42,6 +42,8 @@ const AttendanceTakingPage = lazy(() => import('../modules/attendance/Attendance
 const AttendanceReportPage = lazy(() => import('../modules/attendance/AttendanceReportPage'));
 const TimetableViewPage = lazy(() => import('../modules/timetable/TimetableViewPage'));
 const TimetableGeneratorPage = lazy(() => import('../modules/timetable/TimetableGeneratorPage'));
+const DisciplinePage = lazy(() => import('../modules/discipline/DisciplinePage'));
+const TransportPage = lazy(() => import('../modules/transport/TransportPage'));
 const WorkspaceHubPage = lazy(() => import('../modules/workspace/WorkspaceHubPage'));
 const DaycareManagementPage = lazy(() => import('../modules/workspace/DaycareManagementPage'));
 const SettingsWorkspacePage = lazy(() => import('../modules/workspace/SettingsWorkspacePage'));
@@ -324,25 +326,7 @@ const AppRouter = () => {
               path="/discipline"
               element={
                 <ProtectedRoute allowedRoles={['institution_admin', 'teacher']}>
-                  <WorkspaceHubPage
-                    title="Discipline"
-                    description="Track incidents, interventions, pastoral actions, and behaviour history with clear accountability."
-                    metrics={[
-                      { label: 'Open Cases', value: '5', helper: 'Incidents still requiring closure.' },
-                      { label: 'Resolved This Week', value: '11', helper: 'Completed interventions and sign-off.' },
-                      { label: 'At-risk Learners', value: '3', helper: 'Students needing counselling or guardian follow-up.' },
-                      { label: 'Escalation Levels', value: '4', helper: 'From class action to institutional review.' },
-                    ]}
-                    links={[
-                      { title: 'Students Register', description: 'Open learner records for follow-up.', to: '/students' },
-                      { title: 'Communication', description: 'Notify guardians and staff teams on incidents.', to: '/communication' },
-                      { title: 'Attendance Reports', description: 'Correlate discipline trends with attendance risks.', to: '/attendance/report' },
-                    ]}
-                    checklist={[
-                      { title: 'Auditability', description: 'Incidents, action owners, and status updates are traceable by role.', status: 'success' },
-                      { title: 'Cross-module follow-up', description: 'Behaviour records can feed communication and attendance workflows.', status: 'info' },
-                    ]}
-                  />
+                  <DisciplinePage />
                 </ProtectedRoute>
               }
             />
@@ -350,25 +334,7 @@ const AppRouter = () => {
               path="/transport"
               element={
                 <ProtectedRoute allowedRoles={['institution_admin', 'parent', 'student', 'driver']}>
-                  <WorkspaceHubPage
-                    title="Transport"
-                    description="Manage routes, vehicles, pickup rosters, guardian coordination, and transport support operations."
-                    metrics={[
-                      { label: 'Active Routes', value: '9', helper: 'Morning and afternoon route plans.' },
-                      { label: 'Vehicles', value: '6', helper: 'School buses and contracted vans.' },
-                      { label: 'Pickup Points', value: '34', helper: 'Approved stops and guardian handover points.' },
-                      { label: 'Drivers', value: '8', helper: 'Assigned route operators.' },
-                    ]}
-                    links={[
-                      { title: 'Communication', description: 'Send delay and pickup updates to guardians.', to: '/communication' },
-                      { title: 'Daycare Operations', description: 'Coordinate child release and pickup policies.', to: '/daycare', badge: 'early years' },
-                      { title: 'Settings', description: 'Align transport operations to institution policy.', to: '/settings' },
-                    ]}
-                    checklist={[
-                      { title: 'Guardian workflow', description: 'Parents and students can see transport-related operations without seeing admin-only data.', status: 'success' },
-                      { title: 'Pickup safeguards', description: 'Daycare and lower-primary operations can be tied to guardian release rules.', status: 'info' },
-                    ]}
-                  />
+                  <TransportPage />
                 </ProtectedRoute>
               }
             />

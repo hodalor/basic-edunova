@@ -52,12 +52,16 @@ export interface StudentDetail {
     currency_code?: string;
     status: string;
   }>;
+  outstanding_balance?: number;
   discipline: Array<{
     id: string;
     category: string;
-    points: number;
-    date: string;
+    title?: string;
+    points?: number;
+    date?: string;
+    created_at?: string;
     status: string;
+    severity?: string;
   }>;
   documents: Array<{
     id: string;

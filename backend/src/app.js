@@ -22,6 +22,7 @@ const superAdminRoutes = require('./modules/super-admin/super-admin.routes');
 const studentsRoutes = require('./modules/students/students.routes');
 const timetableRoutes = require('./modules/timetable/timetable.routes');
 const transportRoutes = require('./modules/transport/transport.routes');
+const disciplineRoutes = require('./modules/discipline/discipline.routes');
 const usersRoutes = require('./modules/users/users.routes');
 const errorHandler = require('./shared/middleware/errorHandler');
 const notFound = require('./shared/middleware/notFound');
@@ -118,6 +119,8 @@ const createApp = () => {
   app.use('/api/v1/timetable', timetableRoutes);
   app.use('/api/transport', transportRoutes);
   app.use('/api/v1/transport', transportRoutes);
+  app.use('/api/discipline', disciplineRoutes);
+  app.use('/api/v1/discipline', disciplineRoutes);
   app.use('/api/students', studentsRoutes);
   app.use('/api/v1/students', studentsRoutes);
   app.use('/api/users', usersRoutes);

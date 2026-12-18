@@ -1241,8 +1241,8 @@ const FinanceDashboardPage = () => {
                               item.status === 'approved'
                                 ? 'success'
                                 : item.status === 'rejected'
-                                  ? 'error'
-                                  : 'info'
+                                  ? 'danger'
+                                  : 'pending'
                             }
                           >
                             {approvalLabel(item.status)}

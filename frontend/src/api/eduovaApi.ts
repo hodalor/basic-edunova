@@ -566,10 +566,36 @@ export const eduovaApi = {
       (await axiosInstance.post('/attendance/sessions', payload)).data.data,
   },
   timetable: {
-    grid: async () => (await axiosInstance.get('/timetable')).data.data,
-    subjects: () =>
-      requestOrDefault(async () => (await axiosInstance.get('/timetable/config')).data.data, []),
+    grid: async (params?: { group_id?: string; teacher_id?: string }) =>
+      (await axiosInstance.get('/timetable', { params })).data.data,
+    assignments: async () => (await axiosInstance.get('/timetable/assignments')).data.data,
+    saveAssignment: async (payload: Record<string, unknown>) =>
+      (await axiosInstance.post('/timetable/assignments', payload)).data.data,
+    deleteAssignment: async (id: string) =>
+      (await axiosInstance.delete(`/timetable/assignments/${id}`)).data.data,
+    generate: async (payload: Record<string, unknown>) =>
+      (await axiosInstance.post('/timetable/generate', payload)).data.data,
+    publish: async (payload: Record<string, unknown>) =>
+      (await axiosInstance.post('/timetable/publish', payload)).data.data,
   },
+  discipline: {
+    incidents: async (params?: { student_id?: string }) =>
+      (await axiosInstance.get('/v1/discipline/incidents', { params })).data.data,
+    createIncident: async (payload: Record<string, unknown>) =>
+      (await axiosInstance.post('/v1/discipline/incidents', payload)).data.data,
+    updateIncident: async (id: string, payload: Record<string, unknown>) =>
+      (await axiosInstance.patch(`/v1/discipline/incidents/${id}`, payload)).data.data,
+  },
+  transport: {
+    overview: async () => (await axiosInstance.get('/v1/transport/overview')).data.data,
+    saveVehicle: async (payload: Record<string, unknown>) =>
+      (await axiosInstance.post('/v1/transport/vehicles', payload)).data.data,
+    saveRoute: async (payload: Record<string, unknown>) =>
+      (await axiosInstance.post('/v1/transport/routes', payload)).data.data,
+    saveDriver: async (payload: Record<string, unknown>) =>
+      (await axiosInstance.post('/v1/transport/drivers', payload)).data.data,
+  },
+
   daycare: {
     overview: async () => (await axiosInstance.get('/v1/daycare/present-now')).data.data,
     createClass: async (payload: Record<string, unknown>) =>
@@ -640,7 +666,8 @@ export const eduovaApi = {
       (await axiosInstance.post('/v1/tertiary/course-registration', payload)).data.data,
   },
   users: {
-    list: async () => (await axiosInstance.get('/v1/users')).data.data,
+    list: async (params?: { role?: string }) =>
+      (await axiosInstance.get('/v1/users', { params })).data.data,
     create: async (payload: Record<string, unknown>) =>
       (await axiosInstance.post('/v1/users', payload)).data.data,
     update: async (id: string, payload: Record<string, unknown>) =>

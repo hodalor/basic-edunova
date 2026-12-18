@@ -832,12 +832,28 @@ const getStudentFromDatabase = async ({ institutionId, studentId }) => {
         status: item.status,
       };
     }),
-    discipline: disciplineRows.map((item) => ({
+    discipline: (
+      disciplineRows.length
+        ? disciplineRows
+        : await require('../discipline/discipline.service')
+            .listIncidents({ institutionId, studentId: student.id })
+            .catch(() => [])
+    ).map((item) => ({
       id: item.id,
-      category: item.category,
-      points: item.severity === 'major' ? 3 : item.severity === 'moderate' ? 2 : 1,
-      date: item.incident_date,
-      status: item.status,
+      category: item.category || 'behaviour',
+      title: item.title || item.category || 'Incident',
+      severity: item.severity || 'medium',
+      points:
+        item.points != null
+          ? Number(item.points)
+          : item.severity === 'high' || item.severity === 'major'
+            ? 3
+            : item.severity === 'medium' || item.severity === 'moderate'
+              ? 2
+              : 1,
+      date: item.incident_date || item.date || item.created_at,
+      created_at: item.created_at || item.incident_date || item.date,
+      status: item.status || 'open',
     })),
     documents: [
       ...(profile.id_card_front_url
@@ -911,8 +927,23 @@ const getStudentFromRuntime = async ({ institutionId, studentId }) => {
     },
     academicTrend: [],
     attendanceCalendar: [],
-    invoices: [],
-    discipline: [],
+    invoices: (store.finance.invoices || [])
+      .filter((item) => item.institution_id === institutionId && String(item.student_id) === String(student.id))
+      .map((item) => ({
+        id: item.id,
+        invoice_number: item.invoice_number,
+        total_amount: item.total_amount,
+        paid_amount: item.paid_amount,
+        balance: item.balance,
+        status: item.status,
+        due_date: item.due_date,
+      })),
+    outstanding_balance: (store.finance.invoices || [])
+      .filter((item) => item.institution_id === institutionId && String(item.student_id) === String(student.id))
+      .reduce((sum, item) => sum + Number(item.balance || 0), 0),
+    discipline: await require('../discipline/discipline.service')
+      .listIncidents({ institutionId, studentId: student.id })
+      .catch(() => []),
     documents: [
       ...(student.id_card_front_url
         ? [

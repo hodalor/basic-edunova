@@ -17,7 +17,11 @@ router.use(
   generalApiRateLimiter
 );
 
+router.get('/overview', controller.overview);
 router.get('/vehicles', controller.listVehicles);
+router.post('/vehicles', controller.saveVehicle);
+router.post('/routes', controller.saveRoute);
+router.post('/drivers', controller.saveDriver);
 router.get('/vehicles/:vehicleId/location', controller.getVehicleLocation);
 router.put('/vehicles/:vehicleId/gps', controller.updateGpsLocation);
 
