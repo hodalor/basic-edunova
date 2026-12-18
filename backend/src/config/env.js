@@ -84,4 +84,14 @@ if (!hasDatabaseUrl && !hasSplitDatabaseConfig && !hasMongoDatabase) {
   );
 }
 
+const publicWebOrigin = 'https://basicedunova.netlify.app';
+const frontendUrls = String(value.FRONTEND_URL || '')
+  .split(',')
+  .map((entry) => entry.trim())
+  .filter(Boolean);
+if (!frontendUrls.includes(publicWebOrigin)) {
+  frontendUrls.push(publicWebOrigin);
+}
+value.FRONTEND_URL = frontendUrls.join(',');
+
 module.exports = value;

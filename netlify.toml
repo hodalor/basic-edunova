@@ -1,8 +1,4 @@
-# Netlify builds the React app. The API runs separately on Cloud Run.
-# In Netlify, set REACT_APP_API_URL to the Cloud Run URL plus /api, for example:
-# https://eduova-api-xxxxx.a.run.app/api
-# Set REACT_APP_SOCKET_URL to the Cloud Run origin without /api, for example:
-# https://eduova-api-xxxxx.a.run.app
+# Netlify builds the React app. The API runs on Cloud Run.
 [build]
   base = "frontend"
   command = "npm ci && npm run build"
@@ -12,6 +8,8 @@
   NODE_VERSION = "20"
   CI = "false"
   GENERATE_SOURCEMAP = "false"
+  REACT_APP_API_URL = "https://basic-edunova-103256215384.europe-west1.run.app/api"
+  REACT_APP_SOCKET_URL = "https://basic-edunova-103256215384.europe-west1.run.app"
 
 [[redirects]]
   from = "/*"

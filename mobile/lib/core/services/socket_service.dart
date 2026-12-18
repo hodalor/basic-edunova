@@ -6,6 +6,7 @@ import 'package:socket_io_client/socket_io_client.dart' as io;
 
 import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../../shared/services/storage_service.dart';
+import '../constants/api_config.dart';
 
 class SocketService with WidgetsBindingObserver {
   SocketService({
@@ -112,12 +113,7 @@ String _normalizeSocketBaseUrl(String value) {
 
 final socketServiceProvider = Provider<SocketService>((ref) {
   final service = SocketService(
-    baseUrl: _normalizeSocketBaseUrl(
-      const String.fromEnvironment(
-        'EDUOVA_API_BASE_URL',
-        defaultValue: 'http://localhost:5000/api',
-      ),
-    ),
+    baseUrl: _normalizeSocketBaseUrl(eduovaApiBaseUrl),
     storageService: ref.watch(storageServiceProvider),
   );
   ref.onDispose(service.dispose);
